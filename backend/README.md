@@ -11,9 +11,9 @@ Dikonsumsi oleh frontend Next.js.
 
 | Role | Fitur |
 |---|---|
-| **Klien** | Kalender jadwal tersedia, ulasan setelah sesi selesai, registrasi & login, banyak profil per akun (diri sendiri + anak), formulir Identitas Klien (dewasa) & Informasi Riwayat Anak, data keluarga/organisasi/referensi, booking layanan + pilih slot jadwal & psikolog, info rekening + link Google Form bukti transfer, konfirmasi "sudah transfer", batal booking, jadwal & tautan sesi, notifikasi, unduh laporan hasil (PDF) |
+| **Klien** | Kalender jadwal tersedia, ulasan setelah sesi selesai, registrasi & login (email/Google), banyak profil per akun (diri sendiri + anak), formulir data diri dewasa (A data pribadi + keluarga, B kegiatan) & anak (A data anak, B orang tua, C saudara, D serumah), pesan layanan Tes (tanpa jadwal) atau Konsultasi (slot per jam + psikolog, unggah hasil tes bila terkait), konfirmasi pesanan via WhatsApp admin, batal pesanan, notifikasi, unduh hasil tes & laporan hasil (PDF) |
 | **Psikolog** | Dashboard, profil, Kalender Jadwal (slot & sesi per bulan), kelola slot jadwal (satuan & berulang), lihat ulasan, daftar sesi + data intake klien, ubah status sesi, catatan klinis (Anamnesis, Observasi Status Mental, SOAP), isi laporan dari template, pratinjau, finalisasi PDF, lihat fee |
-| **Admin (Direksi)** | Dashboard & monitoring status asesmen, Kalender Jadwal semua psikolog, moderasi ulasan, kelola layanan & harga + tarif fee per layanan, kategori fee, kelola psikolog & jadwalnya, data klien, alokasi/jadwal ulang sesi, input tautan Zoom / lokasi ruangan, verifikasi pembayaran, Fee Psikolog & pencairan, pengeluaran & laporan keuangan bulanan/tahunan, kelola template laporan (item psikogram + upload .docx), pengaturan (rekening, link Google Form, dll) |
+| **Admin (Direksi)** | Dashboard & monitoring status asesmen, Kalender Jadwal semua psikolog, moderasi ulasan, kelola layanan & harga + tarif fee per layanan, kategori fee, kelola psikolog & jadwalnya, data klien, jadwal ulang/ganti psikolog, tandai pembayaran Lunas & ubah nominal, tandai link tes terkirim, booking mendesak, Fee Psikolog & pencairan, pengeluaran & laporan keuangan bulanan/tahunan, kelola template laporan (item psikogram + upload .docx), pengaturan (kontak WhatsApp, aturan booking, dll) |
 | **Super Admin** | Semua akses Admin + kelola akun Admin/Super Admin, ubah role/status, reset password, audit log, backup database |
 | **Otomatis** | Email + notifikasi dashboard, pengingat jadwal H-N, pembatalan tagihan lewat batas bayar, pembuatan fee saat sesi selesai, pembersihan file sementara |
 
@@ -116,7 +116,7 @@ npm test              # 74 skenario otomatis (database arofta_padc_test di-reset
 npm run lint
 npm run template:check  # isi setiap template dengan data contoh → PDF di storage/tmp untuk dicek
 ```
-Cakupan: registrasi, login, penguncian akun brute force, SQL injection, masking input, RBAC, batas payload, pagination, CRUD layanan/pengeluaran/pengaturan/psikolog, upload template (ekstensi ditolak & versi naik), serta alur lengkap booking → pembayaran → tautan → sesi → fee otomatis → laporan PDF → unduh → pencairan fee → laporan keuangan.
+Cakupan: registrasi, login, penguncian akun brute force, SQL injection, masking input, RBAC, batas payload, pagination, CRUD layanan/pengeluaran/pengaturan/psikolog, upload template (ekstensi ditolak & versi naik), serta alur lengkap pesanan tes & konsultasi → unggah hasil tes → pembayaran Lunas → sesi → fee otomatis → laporan PDF → unduh → pencairan fee → laporan keuangan.
 
 Koleksi Postman: impor `postman/AROFTA_PADC_API.postman_collection.json`. Login lewat *Auth → POST /auth/login*; Postman menyimpan cookie sesi otomatis. Jika ada endpoint baru: `node scripts/generate-postman.js`.
 
@@ -133,7 +133,7 @@ Koleksi Postman: impor `postman/AROFTA_PADC_API.postman_collection.json`. Login 
 - List memakai `?page=&limit=` (maks 50).
 - Unduh laporan: `GET /laporan/:id/unduh` (PDF), staf dapat `?format=docx`.
 
-Daftar endpoint lengkap ada di koleksi Postman (165 endpoint).
+Daftar endpoint lengkap ada di koleksi Postman (169 endpoint).
 
 **Kalender Jadwal:**
 - `GET /jadwal/kalender?bulan=&tahun=&id_psikolog=&tipe_sesi=` (publik): tanggal yang masih punya slot kosong → tandai di kalender; klik tanggal → `GET /jadwal/tersedia?tanggal=YYYY-MM-DD` untuk daftar jam & psikolog.
@@ -144,11 +144,11 @@ Daftar endpoint lengkap ada di koleksi Postman (165 endpoint).
 ## 7. Alur Bisnis Utama
 
 0. **Akun**: klien daftar lewat formulir (centang Kebijakan Privasi) atau **Masuk dengan Google** (OpenID Connect, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`). Akun psikolog/Admin/Super Admin dibuat staf (password boleh kosong, lalu masuk dengan Google memakai email yang sama).
-1. **Booking**: klien memilih layanan → sistem cek formulir intake sesuai layanan → klien memilih slot (paling lambat `batas_booking_jam` sebelum jadwal, maks. `maks_booking_belum_bayar` booking belum dibayar) dan menyetujui informed consent → sesi `Terdaftar`, slot `Dipesan`, tagihan `Menunggu Pembayaran`. Batas bayar = yang lebih dulu antara `batas_bayar_jam` setelah booking atau `batas_bayar_sebelum_sesi_jam` sebelum sesi.
-2. **Pembayaran manual**: klien transfer ke rekening → klik *Konfirmasi via WhatsApp* (pesan terisi kode booking, dikirim ke `kontak_whatsapp` beserta foto bukti; status `Menunggu Verifikasi`, Admin diberi tahu) → Admin cek bukti di WhatsApp & mutasi rekening → `Lunas` / `Ditolak` (dengan alasan, batas bayar baru). Tagihan yang lewat batas bayar dibatalkan otomatis dan slot dibuka kembali. Admin dapat mengubah nominal (dengan alasan; fee psikolog tetap).
+1. **Booking**: klien membaca panduan pemesanan → memilih layanan **Tes** (tanpa jadwal/psikolog) atau **Konsultasi** → sistem cek formulir (profil Diri Sendiri lengkap + data ayah/ibu, profil anak + sekolah) → untuk Konsultasi klien memilih slot per jam 08.00–16.00 (bila terkait hasil tes, unggah file PDF/PNG/JPG/DOC/DOCX maks 5 MB)  (paling lambat `batas_booking_jam` sebelum jadwal, maks. `maks_booking_belum_bayar` booking belum dibayar) dan menyetujui informed consent → sesi `Terdaftar`, slot `Dipesan`, tagihan `Menunggu Pembayaran`. Batas bayar = yang lebih dulu antara `batas_bayar_jam` setelah booking atau `batas_bayar_sebelum_sesi_jam` sebelum sesi.
+2. **Pembayaran manual**: setelah memesan, WhatsApp admin (`kontak_whatsapp`) terbuka dengan pesan pesanan terisi → admin membalas dengan rekening (rekening tidak ditampilkan di web) → klien kirim bukti transfer di WhatsApp → Admin menandai `Lunas` di web (tidak ada penolakan di web; kekurangan transfer diselesaikan di WhatsApp). Tagihan yang lewat batas bayar dibatalkan otomatis dan slot dibuka kembali. Admin dapat mengubah nominal (dengan alasan; fee psikolog tetap).
    - **Booking mendesak** (`POST /admin/booking`): Admin membuat booking untuk klien terdaftar, klien walk-in tanpa akun, atau akun baru (email undangan atur password), slot ada atau jam baru, langsung `Lunas` (Tunai/Transfer).
-3. **Tautan sesi**: setelah lunas, Admin menginput tautan Zoom (online) atau lokasi ruangan (offline) → terkirim ke klien & psikolog (dashboard + email). Pengingat otomatis dikirim N jam sebelum sesi.
-4. **Pelaksanaan**: psikolog mengubah status `Berjalan` → mengisi Anamnesis/Observasi/SOAP → `Selesai` → sistem membuat **Fee Psikolog** otomatis dari tarif fee layanan.
+3. **Setelah lunas**: pesanan **Tes**: admin mengirim link + kode token lewat WhatsApp lalu menekan "Link dan token sudah dikirim" (`PATCH /admin/sesi/:id/akses-tes`) → Selesai. **Konsultasi**: admin mengirim tautan Zoom/lokasi lewat WhatsApp (tidak disimpan di web). Pengingat otomatis dikirim N jam sebelum sesi.
+4. **Pelaksanaan** (hanya psikolog yang menangani): psikolog mengubah status `Berjalan` → mengisi Anamnesis/Observasi/SOAP → `Selesai` → sistem membuat **Fee Psikolog** otomatis dari tarif fee layanan.
 5. **Laporan**: psikolog mengisi aspek psikogram & kesimpulan sesuai template → pratinjau → finalisasi → sistem mengisi file Word klinik → PDF → klien mendapat notifikasi & mengunduh.
 6. **Keuangan**: Admin mencairkan fee (transfer manual) → laporan bulanan: pemasukan (pembayaran lunas) − pengeluaran (fee dicairkan + biaya operasional) = surplus.
 
