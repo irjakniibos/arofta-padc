@@ -88,7 +88,7 @@ describe('Alur 1: pesan tes asesmen pihak ketiga', () => {
     expect((await admin.patch(`${BASE}/admin/pembayaran/${bayar.id_pembayaran}/verifikasi`).send({ status: 'Lunas' })).status).toBe(200);
     expect((await admin.get(`${BASE}/admin/dashboard`)).body.data.tes_perlu_link).toBeGreaterThanOrEqual(1);
     // status Berjalan/Selesai biasa tidak berlaku untuk pesanan tes
-    expect((await admin.patch(`${BASE}/admin/sesi/${ctx.pesananTes.id_sesi}/status`).send({ status: 'Berjalan' })).status).toBe(409);
+    expect((await admin.patch(`${BASE}/admin/sesi/${ctx.pesananTes.id_sesi}/status`).send({ status: 'Berjalan' })).status).toBe(404);
     const res = await admin.patch(url);
     expect(res.status).toBe(200);
     expect(res.body.data.status_asesmen).toBe('Selesai');

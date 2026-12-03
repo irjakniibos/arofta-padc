@@ -67,7 +67,6 @@ exports.detailSesi = async (req, res) => ok(res, await sesi.detail(req.params.id
 exports.alokasiSesi = async (req, res) => { const d = await sesi.alokasi(req.params.id, req.validated); await audit.log(req, 'ALOKASI', 'sesi_asesmen', req.params.id, `slot ${req.validated.id_jadwal}`); return ok(res, d, 'Jadwal/psikolog sesi diperbarui'); };
 exports.aksesTesDikirim = async (req, res) => { const d = await sesi.aksesTesDikirim(req.params.id); await audit.log(req, 'AKSES_TES', 'sesi_asesmen', req.params.id); return ok(res, d, 'Pesanan tes ditandai selesai (link dan token sudah dikirim)'); };
 exports.hasilTes = async (req, res) => kirimHasilTes(res, await sesi.hasilTes(req.params.id));
-exports.statusSesi = async (req, res) => { const d = await sesi.ubahStatus(req.params.id, req.body.status, {}, null); await audit.log(req, 'STATUS_SESI', 'sesi_asesmen', req.params.id, req.body.status); return ok(res, d); };
 exports.bookingAdmin = async (req, res) => {
   const s = await booking.createOlehAdmin(req.user, req.validated);
   const nominal = req.validated.alasan_ubah_nominal ? `, nominal diubah: ${req.validated.alasan_ubah_nominal}` : '';

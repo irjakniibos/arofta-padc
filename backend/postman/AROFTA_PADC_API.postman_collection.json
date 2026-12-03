@@ -3153,34 +3153,6 @@
           }
         },
         {
-          "name": "PATCH /admin/sesi/:id/status",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/admin/sesi/{{id}}/status",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "admin",
-                "sesi",
-                "{{id}}",
-                "status"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"status\": \"Selesai\"\n}"
-            }
-          }
-        },
-        {
           "name": "PATCH /admin/sesi/:id/batal",
           "request": {
             "method": "PATCH",

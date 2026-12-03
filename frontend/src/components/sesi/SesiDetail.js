@@ -170,8 +170,8 @@ export default function SesiDetail({ id, mode, tabAwal }) {
             {tes && isAdmin && sesi.status_asesmen === 'Terdaftar' && (
               <Button disabled={!lunas} title={!lunas ? 'Tandai pembayaran Lunas terlebih dahulu' : undefined} onClick={() => setDialog('akses')}>Link dan token sudah dikirim</Button>
             )}
-            {!tes && sesi.status_asesmen === 'Terdaftar' && <Button disabled={!lunas} title={!lunas ? 'Menunggu pembayaran lunas' : undefined} onClick={() => setDialog('mulai')}>Mulai sesi</Button>}
-            {!tes && sesi.status_asesmen === 'Berjalan' && <Button onClick={() => setDialog('selesai')}>Tandai sesi selesai</Button>}
+            {!tes && !isAdmin && sesi.status_asesmen === 'Terdaftar' && <Button disabled={!lunas} title={!lunas ? 'Menunggu pembayaran lunas' : undefined} onClick={() => setDialog('mulai')}>Mulai sesi</Button>}
+            {!tes && !isAdmin && sesi.status_asesmen === 'Berjalan' && <Button onClick={() => setDialog('selesai')}>Tandai sesi selesai</Button>}
           </div>
         )} />
 

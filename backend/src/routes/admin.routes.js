@@ -70,7 +70,7 @@ router.get('/sesi/:id', id, h(c.detailSesi));
 router.patch('/sesi/:id/alokasi', validate([idParam(), ...r.alokasi]), h(c.alokasiSesi));
 router.patch('/sesi/:id/akses-tes', id, h(c.aksesTesDikirim));
 router.get('/sesi/:id/hasil-tes', id, h(c.hasilTes));
-router.patch('/sesi/:id/status', validate([idParam(), body('status').isIn(['Berjalan', 'Selesai']).withMessage('Status harus Berjalan atau Selesai')]), h(c.statusSesi));
+// Mulai/selesai sesi adalah tanggung jawab psikolog yang menangani (tidak ada endpoint admin)
 router.patch('/sesi/:id/batal', validate([idParam(), ...r.batalSesi]), h(c.batalSesi));
 router.post('/booking', validate(r.bookingAdmin), h(c.bookingAdmin));
 
