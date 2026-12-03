@@ -2,10 +2,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Star } from 'lucide-react';
 import { serverGet, serverGetFull } from '@/lib/server-api';
-import { inisial, tanggal } from '@/lib/format';
+import { tanggal } from '@/lib/format';
 import { fotoPsikolog } from '@/lib/foto';
 import Button from '@/components/ui/Button';
 
+import FotoPsikolog from '@/components/psikolog/FotoPsikolog';
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const p = /^\d+$/.test(id) ? await serverGet(`/psikolog/${id}`) : null;
@@ -32,16 +33,7 @@ export default async function ProfilPsikologPage({ params }) {
       <Link href="/tim-psikolog" className="text-sm text-ink-soft hover:text-ink">Tim psikolog</Link>
       <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-center">
         
-        {fotoPsikolog(p) ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={fotoPsikolog(p)}
-            alt={p.nama_lengkap}
-            className="h-24 w-24 shrink-0 rounded-full object-cover border border-line"
-          />
-        ) : (
-          <span className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-violet-tint font-serif text-3xl text-violet-deep">{inisial(p.nama_lengkap)}</span>
-        )}
+        <FotoPsikolog src={fotoPsikolog(p)} nama={p.nama_lengkap} ukuran={96} className="border border-line" />
 
         <div className="flex-1">
           <h1 className="font-serif text-3xl font-medium md:text-4xl">{p.nama_lengkap}</h1>

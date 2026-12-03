@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { Star } from 'lucide-react';
 import { serverGet } from '@/lib/server-api';
-import { inisial } from '@/lib/format';
 import { fotoPsikolog } from '@/lib/foto';
 
+import FotoPsikolog from '@/components/psikolog/FotoPsikolog';
 export const metadata = { title: 'Tim psikolog' };
 
 export default async function TimPsikologPage() {
@@ -17,19 +17,7 @@ export default async function TimPsikologPage() {
         {psikolog.map((p) => (
           <li key={p.id_psikolog} className="grid gap-4 py-6 sm:grid-cols-[64px_1fr_auto] sm:items-start">
             
-            {/* BAGIAN YANG DIPERBAIKI: Menampilkan foto jika ada, atau inisial jika kosong */}
-            {fotoPsikolog(p) ? (
-          // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={fotoPsikolog(p)}
-                alt={p.nama_lengkap}
-                className="h-16 w-16 rounded-full object-cover"
-              />
-            ) : (
-              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-violet-tint font-serif text-xl text-violet-deep">
-                {inisial(p.nama_lengkap)}
-              </span>
-            )}
+            <FotoPsikolog src={fotoPsikolog(p)} nama={p.nama_lengkap} ukuran={64} />
 
             <div>
               <Link href={`/tim-psikolog/${p.id_psikolog}`} className="text-lg font-semibold hover:text-violet-deep">{p.nama_lengkap}</Link>

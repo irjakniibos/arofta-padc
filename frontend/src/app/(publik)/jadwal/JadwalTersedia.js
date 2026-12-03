@@ -9,10 +9,10 @@ import Spinner from '@/components/ui/Spinner';
 import Alert from '@/components/ui/Alert';
 import Badge from '@/components/ui/Badge';
 import { api } from '@/lib/api';
-// Tambahkan inisial dari lib/format
-import { jam, tanggal, inisial } from '@/lib/format';
+import { jam, tanggal } from '@/lib/format';
 import { fotoPsikolog } from '@/lib/foto';
 
+import FotoPsikolog from '@/components/psikolog/FotoPsikolog';
 const now = new Date();
 
 export default function JadwalTersedia() {
@@ -107,14 +107,7 @@ export default function JadwalTersedia() {
                   <li key={p.nama} className="flex gap-4 px-5 py-4">
                     
                     {/* Render Foto Psikolog atau Inisial */}
-                    {p.foto ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.foto} alt={p.nama} className="h-12 w-12 shrink-0 rounded-full object-cover" />
-                    ) : (
-                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-violet-tint font-serif text-lg text-violet-deep">
-                        {inisial(p.nama)}
-                      </span>
-                    )}
+                    <FotoPsikolog src={p.foto} nama={p.nama} ukuran={48} />
 
                     <div className="flex-1">
                       <p className="font-medium">{p.nama}</p>

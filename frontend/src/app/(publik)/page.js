@@ -4,9 +4,10 @@ import PsikogramContoh from '@/components/public/PsikogramContoh';
 import { serverGet } from '@/lib/server-api';
 import { KATEGORI_LAYANAN } from '@/lib/config';
 import { fotoPsikolog } from '@/lib/foto';
-import { rupiah, durasi, inisial } from '@/lib/format';
+import { rupiah, durasi } from '@/lib/format';
 import { Star } from 'lucide-react';
 
+import FotoPsikolog from '@/components/psikolog/FotoPsikolog';
 const DESKRIPSI_KATEGORI = {
   'Anak dan Remaja': 'Tes kecerdasan, potensi belajar, kesiapan sekolah, serta minat bakat dan penjurusan.',
   Industri: 'Asesmen psikologis untuk seleksi, promosi, dan penempatan karyawan.',
@@ -114,16 +115,7 @@ export default async function BerandaPage() {
           {psikolog.slice(0, 6).map((p) => (
             <li key={p.id_psikolog}>
               <Link href={`/tim-psikolog/${p.id_psikolog}`} className="group flex gap-4">
-                {fotoPsikolog(p) ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={fotoPsikolog(p)}
-                    alt={p.nama_lengkap}
-                    className="h-14 w-14 shrink-0 rounded-full object-cover"
-                  />
-                ) : (
-                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-violet-tint font-serif text-lg text-violet-deep">{inisial(p.nama_lengkap)}</span>
-                )}
+                <FotoPsikolog src={fotoPsikolog(p)} nama={p.nama_lengkap} ukuran={56} />
                 <span>
                   <span className="block font-semibold text-ink group-hover:text-violet-deep">{p.nama_lengkap}</span>
                   <span className="mt-0.5 block text-sm text-ink-soft">{p.spesialisasi || 'Psikolog'}</span>

@@ -12,6 +12,7 @@ import { fotoPsikolog } from '@/lib/foto';
 import { pickFields } from '@/lib/form-defs';
 import { useAuth } from '@/lib/auth-context';
 
+import FotoPsikolog from '@/components/psikolog/FotoPsikolog';
 const PROFIL = [{ judul: 'Profil profesional', keterangan: 'Ditampilkan di halaman Tim psikolog dan saat klien memesan jadwal. SIPP dan STR diubah oleh admin.', fields: [
   { name: 'nama_lengkap', label: 'Nama lengkap dan gelar', required: true, max: 150, hint: 'Tercetak di laporan hasil, contoh: Nama, M.Psi., Psikolog' },
   { name: 'spesialisasi', label: 'Spesialisasi', max: 150 },
@@ -84,7 +85,7 @@ export default function ProfilPsikologPage() {
       {/* FOTO: kartu foto profil */}
       <div className="mb-6 flex flex-col gap-5 rounded-panel border border-line bg-white p-5 sm:flex-row sm:items-center">
         <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-mist text-center text-xs text-ink-faint">
-          {fotoSrc ? <img src={fotoSrc} alt="Foto profil psikolog" className="h-full w-full object-cover" /> : 'Belum ada foto'}
+          {fotoSrc ? <FotoPsikolog src={fotoSrc} nama={data.nama_lengkap} ukuran={112} /> : 'Belum ada foto'}
         </div>
         <div className="min-w-0">
           <h2 className="font-semibold">Foto profil</h2>

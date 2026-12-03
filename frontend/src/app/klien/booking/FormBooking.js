@@ -21,10 +21,11 @@ import PanduanPemesanan from '@/components/klien/PanduanPemesanan';
 import { Loading } from '@/components/ui/DataState';
 import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
-import { rupiah, durasi, jam, tanggal, inisial } from '@/lib/format';
+import { rupiah, durasi, jam, tanggal } from '@/lib/format';
 import { tautanWa, pesanPesanan, diLuarJamKerja, PESAN_LUAR_JAM_KERJA } from '@/lib/whatsapp';
 import { fotoPsikolog } from '@/lib/foto';
 
+import FotoPsikolog from '@/components/psikolog/FotoPsikolog';
 const now = new Date();
 const JENIS = [
   { value: 'Tes', label: 'Tes asesmen', keterangan: 'Dikerjakan secara daring. Link dan kode token dikirim admin melalui WhatsApp setelah pembayaran.' },
@@ -44,11 +45,8 @@ function Langkah({ no, judul, children, selesai }) {
   );
 }
 
-function FotoKecil({ p, size = 'h-10 w-10 text-sm' }) {
-  const src = fotoPsikolog(p);
-  // eslint-disable-next-line @next/next/no-img-element
-  if (src) return <img src={src} alt={p.nama_lengkap} className={`${size} shrink-0 rounded-full border border-line object-cover`} />;
-  return <span className={`flex ${size} shrink-0 items-center justify-center rounded-full border border-line bg-white font-serif text-violet-deep`}>{inisial(p.nama_lengkap)}</span>;
+function FotoKecil({ p, ukuran = 40 }) {
+  return <FotoPsikolog src={fotoPsikolog(p)} nama={p.nama_lengkap} ukuran={ukuran} className="border border-line" classInisial="bg-white text-violet-deep" />;
 }
 
 export default function FormBooking() {
@@ -338,7 +336,7 @@ export default function FormBooking() {
                 <div><dt className="text-ink-faint">Jadwal</dt><dd className="font-medium">{slot ? `${tanggal(slot.tanggal, { hari: true })}, ${jam(slot.jam_mulai)} WIB` : '-'}</dd></div>
                 <div>
                   <dt className="text-ink-faint">Psikolog</dt>
-                  <dd className="mt-1 flex items-center gap-2 font-medium">{slot?.psikolog ? <><FotoKecil p={slot.psikolog} size="h-6 w-6 text-[10px]" /><span>{slot.psikolog.nama_lengkap}</span></> : '-'}</dd>
+                  <dd className="mt-1 flex items-center gap-2 font-medium">{slot?.psikolog ? <><FotoKecil p={slot.psikolog} ukuran={24} /><span>{slot.psikolog.nama_lengkap}</span></> : '-'}</dd>
                 </div>
                 <div><dt className="text-ink-faint">Sesi</dt><dd className="font-medium">{pilihan.tipe_sesi}</dd></div>
                 <div><dt className="text-ink-faint">Hasil tes</dt><dd className="font-medium">{terkaitTes ? (file ? file.name : 'Belum diunggah') : 'Tidak terkait'}</dd></div>
