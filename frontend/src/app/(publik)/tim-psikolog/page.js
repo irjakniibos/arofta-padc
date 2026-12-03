@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Star } from 'lucide-react';
 import { serverGet } from '@/lib/server-api';
 import { inisial } from '@/lib/format';
-import { API_URL } from '@/lib/config';
+import { fotoPsikolog } from '@/lib/foto';
 
 export const metadata = { title: 'Tim psikolog' };
 
@@ -18,9 +18,10 @@ export default async function TimPsikologPage() {
           <li key={p.id_psikolog} className="grid gap-4 py-6 sm:grid-cols-[64px_1fr_auto] sm:items-start">
             
             {/* BAGIAN YANG DIPERBAIKI: Menampilkan foto jika ada, atau inisial jika kosong */}
-            {p.punya_foto || p.foto_updated_at ? (
+            {fotoPsikolog(p) ? (
+          // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={p.foto_url || `${API_URL}/public/psikolog/${p.id_psikolog}/foto?v=${p.foto_versi || new Date(p.foto_updated_at).getTime()}`}
+                src={fotoPsikolog(p)}
                 alt={p.nama_lengkap}
                 className="h-16 w-16 rounded-full object-cover"
               />

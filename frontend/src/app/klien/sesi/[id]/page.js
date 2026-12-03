@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Copy, Download, Video, MapPin, MessageCircle, Lock } from 'lucide-react';
+import { Download, MessageCircle, FileText } from 'lucide-react';
 import FormUlasan, { Bintang } from '@/components/klien/FormUlasan';
 import PageHeader from '@/components/layout/PageHeader';
 import Panel from '@/components/dashboard/Panel';
@@ -14,9 +14,7 @@ import { Loading, ErrorState } from '@/components/ui/DataState';
 import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { jam, tanggal, rupiah } from '@/lib/format';
-import { tautanWa, pesanKonfirmasiBayar } from '@/lib/whatsapp';
-
-const ada = (v) => v && v !== '-';
+import { tautanWa, pesanPesanan, diLuarJamKerja, PESAN_LUAR_JAM_KERJA } from '@/lib/whatsapp';
 
 function waktuLengkap(dt) {
   if (!dt) return '-';
@@ -30,22 +28,22 @@ function waktuLengkap(dt) {
   });
 }
 
-function PanelPembayaran({ sesi, onKonfirmasi }) {
-  const toast = useToast();
+/** Pembayaran: rekening dikirim admin lewat WhatsApp, tidak ditampilkan di web. */
+function PanelPembayaran({ sesi }) {
   const b = sesi.pembayaran;
-  const info = sesi.info_pembayaran || {};
   if (!b) return null;
-  const salin = (t) => {
-    navigator.clipboard?.writeText(t);
-    toast('Disalin');
-  };
+  const tes = sesi.layanan?.jenis_layanan === 'Tes';
+  const waPesanan = tautanWa(sesi.info_pembayaran?.kontak_whatsapp, pesanPesanan(sesi));
 
   if (b.status_pembayaran === 'Lunas') {
     return (
       <Panel title="Pembayaran">
         <div className="px-5 py-4">
-          <Alert type="success" title="Pembayaran terverifikasi">
-            {rupiah(b.total_bayar)} diterima. Sesi Anda sudah terkonfirmasi.
+          <Alert type="success" title="Pembayaran diterima">
+            {rupiah(b.total_bayar)} sudah diterima.{' '}
+            {tes
+              ? (sesi.akses_tes_dikirim_at ? 'Link dan kode token tes sudah dikirim admin melalui WhatsApp.' : 'Admin akan mengirim link dan kode token tes melalui WhatsApp.')
+              : `${sesi.tipe_sesi === 'Online' ? 'Tautan Zoom' : 'Lokasi sesi'} dikirim admin melalui WhatsApp sebelum jadwal.`}
           </Alert>
         </div>
       </Panel>
@@ -58,32 +56,12 @@ function PanelPembayaran({ sesi, onKonfirmasi }) {
       </Panel>
     );
   }
-  const waKonfirmasi = tautanWa(info.kontak_whatsapp, pesanKonfirmasiBayar(sesi));
-  if (b.status_pembayaran === 'Menunggu Verifikasi') {
-    return (
-      <Panel title="Pembayaran">
-        <div className="space-y-3 px-5 py-4">
-          <Alert type="info" title="Menunggu verifikasi admin">
-            Konfirmasi Anda sudah diterima. Admin akan mencocokkan bukti transfer di WhatsApp dengan mutasi rekening, lalu mengonfirmasi pembayaran.
-          </Alert>
-          {waKonfirmasi && (
-            <p className="text-sm text-ink-soft">
-              Belum sempat mengirim foto bukti transfer?{' '}
-              <a href={waKonfirmasi} target="_blank" rel="noopener noreferrer" className="font-semibold text-violet-deep hover:underline">
-                Buka WhatsApp admin lagi
-              </a>
-            </p>
-          )}
-        </div>
-      </Panel>
-    );
-  }
   return (
-    <Panel title="Selesaikan pembayaran">
+    <Panel title="Menunggu pembayaran">
       <div className="space-y-5 px-5 py-5">
         {b.status_pembayaran === 'Ditolak' && (
           <Alert type="error" title="Pembayaran belum dapat diverifikasi">
-            {b.catatan_admin || 'Periksa kembali pembayaran Anda.'} Setelah diperbaiki, konfirmasi ulang melalui WhatsApp di bawah.
+            {b.catatan_admin || 'Periksa kembali pembayaran Anda.'} Hubungi admin melalui WhatsApp untuk menyelesaikannya.
           </Alert>
         )}
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
@@ -96,46 +74,30 @@ function PanelPembayaran({ sesi, onKonfirmasi }) {
             <dd className="font-semibold">{waktuLengkap(b.batas_bayar)}</dd>
           </div>
         </dl>
-        <ol className="space-y-4 text-sm">
-          <li className="flex gap-3">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-violet text-[12px] text-violet-deep">1</span>
-            <div className="flex-1">
-              <p className="font-medium">Transfer ke rekening berikut</p>
-              {ada(info.bank_no_rekening) ? (
-                <div className="mt-2 flex flex-wrap items-center gap-3 rounded-control bg-mist px-4 py-3">
-                  <div>
-                    <p className="text-ink-soft">{info.bank_nama}, a.n. {info.bank_atas_nama}</p>
-                    <p className="text-lg font-semibold tracking-wide tabular">{info.bank_no_rekening}</p>
-                  </div>
-                  <button type="button" onClick={() => salin(info.bank_no_rekening)} className="ml-auto inline-flex items-center gap-1.5 text-[13px] font-semibold text-violet-deep">
-                    <Copy className="h-4 w-4" />Salin
-                  </button>
-                </div>
-              ) : (
-                <p className="mt-1 text-ink-soft">Nomor rekening belum diatur. Hubungi admin{ada(info.kontak_whatsapp) ? ` melalui WhatsApp ${info.kontak_whatsapp}` : ''}.</p>
-              )}
-            </div>
-          </li>
-          <li className="flex gap-3">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-violet text-[12px] text-violet-deep">2</span>
-            <div className="flex-1">
-              <p className="font-medium">Konfirmasi pembayaran melalui WhatsApp</p>
-              <p className="mt-0.5 text-ink-soft">
-                Setelah transfer, tekan tombol di bawah. WhatsApp admin akan terbuka dengan pesan berisi kode booking{' '}
-                <span className="font-semibold text-ink">{sesi.kode_booking}</span>. Lampirkan foto bukti transfer, lalu kirim.
-              </p>
-              {waKonfirmasi ? (
-                <Button className="mt-3" onClick={onKonfirmasi}>
-                  <MessageCircle className="h-4 w-4" />Konfirmasi via WhatsApp
-                </Button>
-              ) : (
-                <p className="mt-2 text-ink-soft">Nomor WhatsApp admin belum diatur. Silakan hubungi AROFTA PADC.</p>
-              )}
-            </div>
-          </li>
+        <ol className="space-y-3 text-sm text-ink-soft">
+          <li>1. Kirim pesan detail pesanan ke WhatsApp admin (kode <span className="font-semibold text-ink">{sesi.kode_booking}</span>).</li>
+          <li>2. Admin membalas dengan informasi rekening.</li>
+          <li>3. Transfer, lalu kirim foto bukti transfer di percakapan WhatsApp yang sama.</li>
+          <li>4. Admin menandai pembayaran Lunas{tes ? ' dan mengirim link serta kode token tes.' : ` dan mengirim ${sesi.tipe_sesi === 'Online' ? 'tautan Zoom' : 'lokasi sesi'}.`}</li>
         </ol>
+        {diLuarJamKerja() && <Alert type="warning">{PESAN_LUAR_JAM_KERJA}</Alert>}
+        {waPesanan ? (
+          <a href={waPesanan} target="_blank" rel="noopener noreferrer"
+            className="inline-flex h-10 items-center gap-2 rounded-control bg-violet px-4 text-sm font-semibold text-white hover:bg-violet-deep">
+            <MessageCircle className="h-4 w-4" />Kirim ulang ke WhatsApp admin
+          </a>
+        ) : <p className="text-ink-soft">Nomor WhatsApp admin belum diatur. Silakan hubungi AROFTA PADC.</p>}
       </div>
     </Panel>
+  );
+}
+
+function UnduhHasilTes({ sesi }) {
+  if (!sesi.punya_hasil_tes) return null;
+  return (
+    <a href={api.fileUrl(`/klien/sesi/${sesi.id_sesi}/hasil-tes`)} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 font-semibold text-violet-deep hover:underline">
+      <FileText className="h-4 w-4" />{sesi.hasil_tes_nama || 'Hasil tes'}
+    </a>
   );
 }
 
@@ -153,18 +115,17 @@ export default function DetailSesiKlienPage({ params }) {
   if (!sesi) return <Loading />;
 
   const bisaBatal = sesi.status_asesmen === 'Terdaftar' && ['Menunggu Pembayaran', 'Ditolak'].includes(sesi.pembayaran?.status_pembayaran);
-  const lunas = sesi.pembayaran?.status_pembayaran === 'Lunas';
-  const sesiSudahDimulai = sesi.status_asesmen !== 'Terdaftar';
+  const tes = sesi.layanan?.jenis_layanan === 'Tes';
 
   return (
     <>
       <Link href="/klien/sesi" className="text-sm text-ink-soft hover:text-ink">Jadwal & pembayaran</Link>
-      <PageHeader title={sesi.layanan?.nama_layanan} description={`Kode booking ${sesi.kode_booking}`}
+      <PageHeader title={sesi.layanan?.nama_layanan} description={`Kode pesanan ${sesi.kode_booking}`}
         action={<Badge status={sesi.status_asesmen} className="text-[13px]" />} />
 
       <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
-          <PanelPembayaran sesi={sesi} onKonfirmasi={() => setDialog('bayar')} />
+          <PanelPembayaran sesi={sesi} />
 
           {sesi.laporan?.id_laporan && (
             <Panel title="Laporan hasil pemeriksaan">
@@ -176,11 +137,18 @@ export default function DetailSesiKlienPage({ params }) {
               </div>
             </Panel>
           )}
-          {sesi.status_asesmen === 'Selesai' && !sesi.laporan?.id_laporan && (
+          {!tes && sesi.status_asesmen === 'Selesai' && !sesi.laporan?.id_laporan && (
             <Alert type="info" title="Laporan sedang disusun">Anda akan menerima pemberitahuan saat laporan hasil pemeriksaan dapat diunduh.</Alert>
           )}
 
-          {sesi.status_asesmen === 'Selesai' && (
+          {tes && sesi.status_asesmen === 'Selesai' && (
+            <Alert type="info" title="Link tes sudah dikirim">
+              Kerjakan tes melalui link dan kode token yang dikirim admin di WhatsApp. Bila ingin membahas hasilnya dengan psikolog,{' '}
+              <Link href="/klien/booking?jenis=Konsultasi" className="font-semibold underline">pesan konsultasi</Link> dan lampirkan file hasil tes.
+            </Alert>
+          )}
+
+          {!tes && sesi.status_asesmen === 'Selesai' && (
             <Panel title="Ulasan">
               {sesi.ulasan ? (
                 <div className="px-5 py-4 text-sm">
@@ -193,69 +161,35 @@ export default function DetailSesiKlienPage({ params }) {
         </div>
 
         <aside className="space-y-6">
-          <Panel title="Detail sesi">
+          <Panel title={tes ? 'Detail pesanan' : 'Detail sesi'}>
             <dl className="divide-y divide-line text-sm">
-              <div className="px-5 py-3"><dt className="text-ink-faint">Jadwal</dt><dd className="font-medium">{tanggal(sesi.tanggal, { hari: true })}, {jam(sesi.waktu)} WIB</dd></div>
+              {tes ? (
+                <div className="px-5 py-3"><dt className="text-ink-faint">Tanggal pesan</dt><dd className="font-medium">{tanggal(sesi.tanggal, { hari: true })}</dd></div>
+              ) : (
+                <div className="px-5 py-3"><dt className="text-ink-faint">Jadwal</dt><dd className="font-medium">{tanggal(sesi.tanggal, { hari: true })}, {jam(sesi.waktu)} WIB</dd></div>
+              )}
               <div className="px-5 py-3"><dt className="text-ink-faint">Diperiksa</dt><dd className="font-medium">{sesi.klien?.nama_lengkap}</dd></div>
-              <div className="px-5 py-3"><dt className="text-ink-faint">Psikolog</dt><dd className="font-medium">{sesi.psikolog?.nama_lengkap}</dd></div>
-              <div className="px-5 py-3">
-                <dt className="text-ink-faint">{sesi.tipe_sesi === 'Online' ? 'Sesi daring' : 'Sesi tatap muka'}</dt>
-                <dd className="mt-1.5">
-                  {sesi.tipe_sesi === 'Online' ? (
-                    sesi.tautan_zoom ? (
-                      sesiSudahDimulai ? (
-                        <a
-                          href={sesi.tautan_zoom}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex w-full items-center justify-center gap-2 rounded-control bg-violet-deep px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-violet-700"
-                        >
-                          <Video className="h-4 w-4" />
-                          Buka Tautan Zoom
-                        </a>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled
-                          className="inline-flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-control border border-line bg-mist px-4 py-2.5 text-sm font-medium text-ink-soft opacity-70"
-                          title="Tautan Zoom akan aktif setelah psikolog memulainya"
-                        >
-                          <Lock className="h-4 w-4 text-ink-faint" />
-                          Tautan Zoom (Belum Dimulai)
-                        </button>
-                      )
-                    ) : (
-                      <span className="text-sm text-ink-soft">
-                        {lunas ? 'Tautan dikirim admin sebelum jadwal.' : 'Tautan tersedia setelah pembayaran terverifikasi.'}
-                      </span>
-                    )
-                  ) : (
-                    <span className="inline-flex items-start gap-1.5">
-                      <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-violet" />
-                      {sesi.lokasi_ruangan || sesi.info_pembayaran?.alamat_klinik || 'Lokasi dikirim sebelum jadwal.'}
-                    </span>
-                  )}
-                </dd>
-              </div>
+              {!tes && (
+                <>
+                  <div className="px-5 py-3"><dt className="text-ink-faint">Psikolog</dt><dd className="font-medium">{sesi.psikolog?.nama_lengkap}</dd></div>
+                  <div className="px-5 py-3">
+                    <dt className="text-ink-faint">{sesi.tipe_sesi === 'Online' ? 'Sesi online' : 'Sesi offline'}</dt>
+                    <dd className="text-ink-soft">{sesi.tipe_sesi === 'Online' ? 'Tautan Zoom dikirim admin melalui WhatsApp.' : 'Lokasi sesi dikirim admin melalui WhatsApp.'}</dd>
+                  </div>
+                  <div className="px-5 py-3"><dt className="text-ink-faint">Hasil tes asesmen</dt><dd>{sesi.punya_hasil_tes ? <UnduhHasilTes sesi={sesi} /> : 'Tidak terkait'}</dd></div>
+                </>
+              )}
               {sesi.catatan_klien && <div className="px-5 py-3"><dt className="text-ink-faint">Catatan Anda</dt><dd className="whitespace-pre-line">{sesi.catatan_klien}</dd></div>}
               {sesi.alasan_batal && <div className="px-5 py-3"><dt className="text-ink-faint">Alasan batal</dt><dd>{sesi.alasan_batal}</dd></div>}
             </dl>
           </Panel>
-          {bisaBatal && <Button variant="ghost-danger" className="w-full" onClick={() => setDialog('batal')}>Batalkan booking</Button>}
+          {bisaBatal && <Button variant="ghost-danger" className="w-full" onClick={() => setDialog('batal')}>Batalkan pesanan</Button>}
         </aside>
       </div>
 
-      <ConfirmDialog open={dialog === 'bayar'} onClose={() => setDialog(null)} title="Konfirmasi pembayaran" confirmLabel="Ya, buka WhatsApp"
-        onConfirm={async () => {
-          window.open(tautanWa(sesi.info_pembayaran?.kontak_whatsapp, pesanKonfirmasiBayar(sesi)), '_blank', 'noopener');
-          try { const r = await api.patch(`/klien/sesi/${id}/konfirmasi-pembayaran`); setSesi(r.data); toast('Konfirmasi tercatat. Kirim pesan WhatsApp beserta foto bukti transfer.'); } catch (e) { toast(e.message, 'error'); }
-          setDialog(null);
-        }}>
-        Pastikan Anda sudah transfer {rupiah(sesi.pembayaran?.total_bayar)}. WhatsApp akan terbuka di tab baru; kirim pesan yang sudah terisi beserta foto bukti transfer.
-      </ConfirmDialog>
-      <ConfirmDialog open={dialog === 'batal'} onClose={() => setDialog(null)} title="Batalkan booking?" variant="danger" confirmLabel="Batalkan booking" withReason reasonRequired={false} reasonLabel="Alasan (opsional)"
-        onConfirm={async (alasan) => { try { const r = await api.patch(`/klien/sesi/${id}/batal`, { alasan: alasan || undefined }); setSesi(r.data); toast('Booking dibatalkan'); } catch (e) { toast(e.message, 'error'); } setDialog(null); }}>
-        Jadwal akan dilepas dan dapat dipesan orang lain.
+      <ConfirmDialog open={dialog === 'batal'} onClose={() => setDialog(null)} title="Batalkan pesanan?" variant="danger" confirmLabel="Batalkan pesanan" withReason reasonRequired={false} reasonLabel="Alasan (opsional)"
+        onConfirm={async (alasan) => { try { const r = await api.patch(`/klien/sesi/${id}/batal`, { alasan: alasan || undefined }); setSesi(r.data); toast('Pesanan dibatalkan'); } catch (e) { toast(e.message, 'error'); } setDialog(null); }}>
+        {tes ? 'Pesanan tes akan dibatalkan.' : 'Jadwal akan dilepas dan dapat dipesan orang lain.'}
       </ConfirmDialog>
     </>
   );

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Logo from '@/components/brand/Logo';
+import KreditTiUmy from '@/components/brand/KreditTiUmy';
 
 export default function AuthLayout({ children }) {
   return (
@@ -22,6 +23,7 @@ export default function AuthLayout({ children }) {
           <Link href="/" className="text-sm text-ink-soft hover:text-ink">Kembali ke beranda</Link>
         </div>
         <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-10">{children}</div>
+        <KreditTiUmy className="mx-auto w-full max-w-[420px] border-t border-line pt-5" />
       </main>
     </div>
   );

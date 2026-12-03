@@ -19,7 +19,9 @@ import { useApi } from '@/lib/use-api';
 import { api } from '@/lib/api';
 import { rupiah, tanggal, jam } from '@/lib/format';
 
-const TABS = ['Menunggu Verifikasi', 'Menunggu Pembayaran', 'Ditolak', 'Lunas', 'Batal'];
+// Klien mengirim bukti transfer lewat WhatsApp; admin menandai Lunas langsung dari Menunggu Pembayaran.
+// 'Menunggu Verifikasi' hanya untuk data lama (alur konfirmasi sebelumnya).
+const TABS = ['Menunggu Pembayaran', 'Ditolak', 'Lunas', 'Batal', 'Menunggu Verifikasi'];
 const BELUM_LUNAS = ['Menunggu Verifikasi', 'Menunggu Pembayaran', 'Ditolak'];
 
 function waktu(dt) { return dt ? new Date(String(dt).replace(' ', 'T')).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-'; }
@@ -96,8 +98,8 @@ export default function PembayaranPage() {
 
   return (
     <>
-      <PageHeader title="Verifikasi pembayaran"
-        description="Cocokkan konfirmasi klien dengan foto bukti transfer di WhatsApp admin dan mutasi rekening, lalu tandai lunas atau tolak." />
+      <PageHeader title="Pembayaran"
+        description="Balas pesan WhatsApp klien dengan informasi rekening. Setelah bukti transfer diterima di WhatsApp dan dana masuk ke rekening, tandai Lunas." />
       <Tabs className="mb-4" value={status} onChange={(v) => { setStatus(v); setPage(1); }} tabs={TABS} />
       {loading && !data && <Loading />}
       {error && <ErrorState message={error} onRetry={reload} />}
@@ -105,9 +107,9 @@ export default function PembayaranPage() {
         <Panel>
           <Table rowKey="id_pembayaran" rows={data} empty="Tidak ada pembayaran pada status ini." minWidth={880}
             columns={[
-              { key: 'kode', label: 'Booking', render: (p) => <Link href={`/admin/sesi/${p.sesi?.id_sesi}`} className="font-medium hover:text-violet-deep">{p.sesi?.kode_booking}</Link> },
+              { key: 'kode', label: 'Pesanan', render: (p) => <Link href={`/admin/sesi/${p.sesi?.id_sesi}`} className="font-medium hover:text-violet-deep">{p.sesi?.kode_booking}</Link> },
               { key: 'klien', label: 'Klien', render: (p) => <><span className="block">{p.sesi?.klien?.nama_lengkap}</span><span className="text-[13px] text-ink-faint">{p.sesi?.klien?.no_hp || ''}</span></> },
-              { key: 'layanan', label: 'Layanan & jadwal', render: (p) => <><span className="block">{p.sesi?.layanan?.nama_layanan}</span><span className="text-[13px] text-ink-soft">{tanggal(p.sesi?.tanggal)}, {jam(p.sesi?.waktu)}</span></> },
+              { key: 'layanan', label: 'Layanan & jadwal', render: (p) => <><span className="block">{p.sesi?.layanan?.nama_layanan}</span><span className="text-[13px] text-ink-soft">{p.sesi?.waktu ? `${tanggal(p.sesi.tanggal)}, ${jam(p.sesi.waktu)}` : `Tes, dipesan ${tanggal(p.sesi?.tanggal)}`}</span></> },
               { key: 'nominal', label: 'Nominal', render: (p) => (
                 <>
                   <span className="block font-semibold tabular">{rupiah(p.total_bayar)}</span>
@@ -131,7 +133,7 @@ export default function PembayaranPage() {
         title={aksi?.jenis === 'Lunas' ? 'Tandai pembayaran lunas?' : 'Tolak pembayaran?'}
         confirmLabel={aksi?.jenis === 'Lunas' ? 'Tandai lunas' : 'Tolak pembayaran'} variant={aksi?.jenis === 'Lunas' ? 'primary' : 'danger'}
         withReason={aksi?.jenis === 'Ditolak'} reasonLabel="Alasan penolakan (dikirim ke klien)">
-        {aksi && <>{aksi.row.sesi?.kode_booking}, {aksi.row.sesi?.klien?.nama_lengkap}, {rupiah(aksi.row.total_bayar)}. {aksi.jenis === 'Lunas' ? 'Pastikan dana sudah masuk ke rekening. Sesi menjadi terkonfirmasi dan psikolog diberi tahu.' : 'Klien mendapat batas bayar baru dan dapat mengonfirmasi ulang.'}</>}
+        {aksi && <>{aksi.row.sesi?.kode_booking}, {aksi.row.sesi?.klien?.nama_lengkap}, {rupiah(aksi.row.total_bayar)}. {aksi.jenis === 'Lunas' ? (aksi.row.sesi?.waktu ? 'Pastikan dana sudah masuk ke rekening. Sesi menjadi terkonfirmasi dan psikolog diberi tahu. Kirim tautan Zoom atau lokasi sesi melalui WhatsApp.' : 'Pastikan dana sudah masuk ke rekening. Setelah itu kirim link dan kode token tes melalui WhatsApp, lalu tandai di halaman pesanan.') : 'Klien mendapat batas bayar baru.'}</>}
       </ConfirmDialog>
       {nominal && <UbahNominal row={nominal} onClose={() => setNominal(null)} onDone={() => { setNominal(null); reload(); }} />}
     </>

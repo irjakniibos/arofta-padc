@@ -22,7 +22,7 @@ router.get('/dashboard', h(c.dashboard));
 router.get('/monitoring', validate(r.listSesi), h(c.monitoring));
 
 // Kelola Layanan & Harga + tarif fee
-router.get('/layanan', validate([...pagination, ...search, query('kategori').optional().isIn(KATEGORI_LAYANAN), query('is_active').optional().isIn(['true', 'false'])]), h(c.listLayanan));
+router.get('/layanan', validate([...pagination, ...search, query('kategori').optional().isIn(KATEGORI_LAYANAN), query('is_active').optional().isIn(['true', 'false']), query('jenis_layanan').optional().isIn(['Tes', 'Konsultasi'])]), h(c.listLayanan));
 router.post('/layanan', validate(r.layananCreate), h(c.createLayanan));
 router.get('/layanan/:id', id, h(c.getLayanan));
 router.put('/layanan/:id', validate([idParam(), ...r.layananUpdate]), h(c.updateLayanan));
@@ -64,11 +64,12 @@ for (const type of ['keluarga', 'organisasi', 'referensi']) {
 router.put('/klien/:idKlien/intake-dewasa', validate([idParam('idKlien'), ...kr.intakeDewasa]), h(kc.saveIntakeDewasa));
 router.put('/klien/:idKlien/intake-anak', validate([idParam('idKlien'), ...kr.intakeAnak]), h(kc.saveIntakeAnak));
 
-// Sesi: alokasi psikolog, tautan Zoom/lokasi, status
+// Sesi/pesanan: alokasi psikolog, status, link tes terkirim, hasil tes (tautan Zoom/lokasi dikirim lewat WhatsApp)
 router.get('/sesi', validate(r.listSesi), h(c.listSesi));
 router.get('/sesi/:id', id, h(c.detailSesi));
 router.patch('/sesi/:id/alokasi', validate([idParam(), ...r.alokasi]), h(c.alokasiSesi));
-router.patch('/sesi/:id/tautan', validate([idParam(), ...r.tautan]), h(c.tautanSesi));
+router.patch('/sesi/:id/akses-tes', id, h(c.aksesTesDikirim));
+router.get('/sesi/:id/hasil-tes', id, h(c.hasilTes));
 router.patch('/sesi/:id/status', validate([idParam(), body('status').isIn(['Berjalan', 'Selesai']).withMessage('Status harus Berjalan atau Selesai')]), h(c.statusSesi));
 router.patch('/sesi/:id/batal', validate([idParam(), ...r.batalSesi]), h(c.batalSesi));
 router.post('/booking', validate(r.bookingAdmin), h(c.bookingAdmin));

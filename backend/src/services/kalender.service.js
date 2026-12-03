@@ -53,7 +53,7 @@ async function kalenderStaf(query, scope = {}) {
   const r = rentangBulan(query);
   const idPsikolog = scope.id_psikolog || query.id_psikolog;
   const whereSlot = { tanggal: { [Op.between]: [r.awal, r.akhir] } };
-  const whereSesi = { tanggal: { [Op.between]: [r.awal, r.akhir] } };
+  const whereSesi = { tanggal: { [Op.between]: [r.awal, r.akhir] }, id_psikolog: { [Op.ne]: null } }; // tanpa pesanan Tes
   if (idPsikolog) { whereSlot.id_psikolog = idPsikolog; whereSesi.id_psikolog = idPsikolog; }
   if (query.status) whereSesi.status_asesmen = query.status;
 
@@ -67,7 +67,7 @@ async function kalenderStaf(query, scope = {}) {
     }),
     SesiAsesmen.findAll({
       where: whereSesi,
-      attributes: ['id_sesi', 'kode_booking', 'id_jadwal', 'tanggal', 'waktu', 'tipe_sesi', 'status_asesmen', 'tautan_zoom', 'lokasi_ruangan'],
+      attributes: ['id_sesi', 'kode_booking', 'id_jadwal', 'tanggal', 'waktu', 'tipe_sesi', 'status_asesmen'],
       include: [
         { model: Klien, as: 'klien', attributes: ['nama_lengkap'] },
         { model: Psikolog, as: 'psikolog', attributes: ['id_psikolog', 'nama_lengkap'] },

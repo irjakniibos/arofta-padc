@@ -2,7 +2,8 @@ import Link from 'next/link';
 import Button from '@/components/ui/Button';
 import PsikogramContoh from '@/components/public/PsikogramContoh';
 import { serverGet } from '@/lib/server-api';
-import { KATEGORI_LAYANAN, API_URL } from '@/lib/config';
+import { KATEGORI_LAYANAN } from '@/lib/config';
+import { fotoPsikolog } from '@/lib/foto';
 import { rupiah, durasi, inisial } from '@/lib/format';
 import { Star } from 'lucide-react';
 
@@ -112,10 +113,10 @@ export default async function BerandaPage() {
           {psikolog.slice(0, 6).map((p) => (
             <li key={p.id_psikolog}>
               <Link href={`/tim-psikolog/${p.id_psikolog}`} className="group flex gap-4">
-                {p.foto_updated_at ? (
+                {fotoPsikolog(p) ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={`${API_URL}/public/psikolog/${p.id_psikolog}/foto?v=${new Date(p.foto_updated_at).getTime()}`}
+                    src={fotoPsikolog(p)}
                     alt={p.nama_lengkap}
                     className="h-14 w-14 shrink-0 rounded-full object-cover"
                   />

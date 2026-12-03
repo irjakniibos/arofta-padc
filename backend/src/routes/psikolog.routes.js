@@ -27,6 +27,7 @@ router.delete('/jadwal/:id', validate([idParam()]), h(c.deleteJadwal));
 
 router.get('/sesi', validate(adminRules.listSesi), h(c.listSesi));
 router.get('/sesi/:id', validate([idParam()]), h(c.detailSesi));
+router.get('/sesi/:id/hasil-tes', validate([idParam()]), h(c.hasilTes));
 router.patch('/sesi/:id/status', validate([idParam(), ...rules.statusSesi]), h(c.ubahStatus));
 
 for (const bagian of ['anamnesis', 'observasi', 'soap']) {

@@ -1,9 +1,12 @@
 const { body, query } = require('express-validator');
 const v = require('./common');
-const { KATEGORI_LAYANAN, JENIS_INTAKE, STATUS_SESI, STATUS_BAYAR, METODE_BAYAR } = require('../config/constants');
+const {
+  KATEGORI_LAYANAN, JENIS_INTAKE, JENIS_LAYANAN, STATUS_SESI, STATUS_BAYAR, METODE_BAYAR,
+} = require('../config/constants');
 
 const layanan = (isCreate) => [
   isCreate ? body('nama_layanan').trim().notEmpty().withMessage('Nama layanan wajib diisi').isLength({ max: 150 }) : v.str('nama_layanan', 150),
+  v.oneOf('jenis_layanan', Object.values(JENIS_LAYANAN)),
   v.oneOf('kategori', KATEGORI_LAYANAN, { optional: !isCreate }),
   v.text('deskripsi', 3000),
   v.money('harga', { optional: !isCreate }),
@@ -44,14 +47,11 @@ module.exports = {
     query('status_pembayaran').optional().isIn(Object.values(STATUS_BAYAR)),
     query('tipe_sesi').optional().isIn(['Online', 'Offline']),
     query('id_psikolog').optional().isInt().toInt(), query('id_layanan').optional().isInt().toInt(),
+    query('jenis_layanan').optional().isIn(['Tes', 'Konsultasi']),
     query('dari').optional().isISO8601(), query('sampai').optional().isISO8601(),
     query('q').optional().isString().isLength({ max: 100 }), query('urut').optional().isIn(['terbaru', 'jadwal']),
   ],
   alokasi: [body('id_jadwal').isInt({ min: 1 }).withMessage('Slot jadwal wajib dipilih').toInt()],
-  tautan: [
-    body('tautan_zoom').optional({ values: 'null' }).isURL({ protocols: ['https'], require_protocol: true }).withMessage('Tautan harus URL https yang valid').isLength({ max: 512 }),
-    v.str('lokasi_ruangan', 255),
-  ],
   batalSesi: [body('alasan').trim().notEmpty().withMessage('Alasan pembatalan wajib diisi').isLength({ max: 500 })],
   verifikasi: [v.oneOf('status', ['Lunas', 'Ditolak'], { optional: false }), v.text('catatan_admin', 500)],
   ubahNominal: [
@@ -73,7 +73,7 @@ module.exports = {
     body('id_psikolog').if(slotBaru).isInt({ min: 1 }).withMessage('Psikolog wajib dipilih').toInt(),
     v.date('tanggal', { optional: false, when: slotBaru }),
     v.time('jam_mulai', { when: slotBaru }),
-    v.time('jam_selesai', { when: slotBaru }),
+    body('jam_selesai').optional({ values: 'null' }).matches(/^([01]\d|2[0-3]):[0-5]\d(:00)?$/).withMessage('Format jam HH:mm'),
     v.oneOf('metode_bayar', Object.values(METODE_BAYAR), { optional: false }),
     v.money('total_bayar', { optional: true }),
     v.str('alasan_ubah_nominal', 255),

@@ -11,6 +11,7 @@ import Badge from '@/components/ui/Badge';
 import { api } from '@/lib/api';
 // Tambahkan inisial dari lib/format
 import { jam, tanggal, inisial } from '@/lib/format';
+import { fotoPsikolog } from '@/lib/foto';
 
 const now = new Date();
 
@@ -53,8 +54,7 @@ export default function JadwalTersedia() {
         m.set(k, { 
           nama: s.psikolog.nama_lengkap, 
           spesialisasi: s.psikolog.spesialisasi, 
-          punya_foto: s.psikolog.punya_foto,
-          foto_url: s.psikolog.foto_url,
+          foto: fotoPsikolog(s.psikolog),
           slot: [] 
         });
       }
@@ -107,8 +107,9 @@ export default function JadwalTersedia() {
                   <li key={p.nama} className="flex gap-4 px-5 py-4">
                     
                     {/* Render Foto Psikolog atau Inisial */}
-                    {p.punya_foto && p.foto_url ? (
-                      <img src={p.foto_url} alt={p.nama} className="h-12 w-12 shrink-0 rounded-full object-cover" />
+                    {p.foto ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.foto} alt={p.nama} className="h-12 w-12 shrink-0 rounded-full object-cover" />
                     ) : (
                       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-violet-tint font-serif text-lg text-violet-deep">
                         {inisial(p.nama)}

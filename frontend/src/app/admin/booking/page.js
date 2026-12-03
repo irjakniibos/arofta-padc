@@ -18,6 +18,7 @@ import { Loading, ErrorState } from '@/components/ui/DataState';
 import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { rupiah, jam, isoLokal, tanggal as fmtTanggal } from '@/lib/format';
+import { JAM_SLOT, jamSelesaiSlot, JENIS_LAYANAN } from '@/lib/config';
 
 const MODE_KLIEN = [
   ['terdaftar', 'Klien terdaftar', 'Klien sudah punya profil di sistem.'],
@@ -25,12 +26,6 @@ const MODE_KLIEN = [
   ['buat_akun', 'Klien baru dan buatkan akun', 'Klien menerima email untuk mengatur password, lalu bisa melihat jadwal dan mengunduh laporan.'],
 ];
 const JAM_LAIN = 'baru';
-
-function tambahMenit(hhmm, menit) {
-  const [h, m] = hhmm.split(':').map(Number);
-  const total = Math.min(h * 60 + m + menit, 23 * 60 + 59);
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
-}
 
 function PilihanRadio({ name, value, onChange, options }) {
   return (
@@ -100,7 +95,7 @@ export default function BookingAdminPage() {
   const [form, setForm] = useState({ id_layanan: '', tipe_sesi: 'Offline', id_psikolog: '', tanggal: isoLokal(), metode_bayar: 'Tunai', total_bayar: '', alasan_ubah_nominal: '', catatan_klien: '' });
   const [slots, setSlots] = useState(null);
   const [slot, setSlot] = useState('');
-  const [jamBaru, setJamBaru] = useState({ jam_mulai: '', jam_selesai: '' });
+  const [jamBaru, setJamBaru] = useState({ jam_mulai: '' });
   const [setuju, setSetuju] = useState(false);
   const [fieldErr, setFieldErr] = useState({});
   const [error, setError] = useState(null);
@@ -108,7 +103,7 @@ export default function BookingAdminPage() {
 
   const muat = () => {
     setErrorMuat(null);
-    Promise.all([api.get('/layanan'), api.get('/admin/psikolog', { limit: 50 })])
+    Promise.all([api.get('/layanan', { jenis_layanan: JENIS_LAYANAN.KONSULTASI }), api.get('/admin/psikolog', { limit: 50 })])
       .then(([l, p]) => setMaster({ layanan: l.data, psikolog: p.data.filter((x) => x.akun?.is_active) }))
       .catch((e) => setErrorMuat(e.message));
   };
@@ -133,10 +128,9 @@ export default function BookingAdminPage() {
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const setB = (k) => (e) => setBaru({ ...baru, [k]: e.target.value });
-  const pilihJamBaru = (mulai) => setJamBaru({ jam_mulai: mulai, jam_selesai: mulai ? tambahMenit(mulai, lay?.durasi_menit || 60) : '' });
 
   const klienSiap = mode === 'terdaftar' ? !!klienTerpilih : baru.nama_lengkap.trim() && (mode !== 'buat_akun' || baru.email.trim());
-  const jadwalSiap = form.id_psikolog && form.tanggal && (slot && slot !== JAM_LAIN ? true : slot === JAM_LAIN && jamBaru.jam_mulai && jamBaru.jam_selesai);
+  const jadwalSiap = form.id_psikolog && form.tanggal && (slot && slot !== JAM_LAIN ? true : slot === JAM_LAIN && jamBaru.jam_mulai);
   const siap = klienSiap && lay && jadwalSiap && (!nominalBerubah || form.alasan_ubah_nominal.trim()) && setuju;
 
   const payload = () => {
@@ -171,7 +165,7 @@ export default function BookingAdminPage() {
   };
 
   const jadwalTeks = slot === JAM_LAIN
-    ? `${fmtTanggal(form.tanggal, { hari: true })}, ${jamBaru.jam_mulai}–${jamBaru.jam_selesai} WIB`
+    ? `${fmtTanggal(form.tanggal, { hari: true })}, ${jamBaru.jam_mulai}–${jamSelesaiSlot(jamBaru.jam_mulai || '00:00')} WIB`
     : (() => { const s = slots?.find((x) => String(x.id_jadwal) === slot); return s ? `${fmtTanggal(s.tanggal, { hari: true })}, ${jam(s.jam_mulai)}–${jam(s.jam_selesai)} WIB` : '-'; })();
   const namaKlien = mode === 'terdaftar' ? klienTerpilih?.nama_lengkap : baru.nama_lengkap;
 
@@ -203,9 +197,7 @@ export default function BookingAdminPage() {
             <div className="space-y-5 px-5 py-5">
               <div className="grid gap-4 sm:grid-cols-2">
                 <Select label="Layanan" required placeholder="Pilih layanan" value={form.id_layanan} onChange={(e) => {
-                  const l = master.layanan.find((x) => String(x.id_layanan) === e.target.value);
                   setForm({ ...form, id_layanan: e.target.value, total_bayar: '' });
-                  if (jamBaru.jam_mulai) setJamBaru({ ...jamBaru, jam_selesai: tambahMenit(jamBaru.jam_mulai, l?.durasi_menit || 60) });
                 }}
                   options={master.layanan.map((l) => ({ value: String(l.id_layanan), label: `${l.nama_layanan} (${rupiah(l.harga)})` }))} />
                 <Select label="Jenis sesi" required value={form.tipe_sesi} onChange={set('tipe_sesi')}
@@ -234,9 +226,8 @@ export default function BookingAdminPage() {
                   {slots?.length === 0 && <p className="mt-2 text-[13px] text-ink-faint">Belum ada slot kosong pada tanggal ini. Pilih &ldquo;Jam lain&rdquo; untuk membuat jadwal baru.</p>}
                   {slot === JAM_LAIN && (
                     <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                      <Input label="Jam mulai" type="time" required value={jamBaru.jam_mulai} onChange={(e) => pilihJamBaru(e.target.value)} error={fieldErr.jam_mulai} />
-                      <Input label="Jam selesai" type="time" required value={jamBaru.jam_selesai} onChange={(e) => setJamBaru({ ...jamBaru, jam_selesai: e.target.value })} error={fieldErr.jam_selesai}
-                        hint={lay ? `Durasi layanan ${lay.durasi_menit} menit.` : undefined} />
+                      <Select label="Jam mulai" required placeholder="Pilih jam" value={jamBaru.jam_mulai} onChange={(e) => setJamBaru({ jam_mulai: e.target.value })} error={fieldErr.jam_mulai}
+                        options={JAM_SLOT.map((m) => ({ value: m, label: `${m}–${jamSelesaiSlot(m)} WIB` }))} hint="Satu slot berdurasi 1 jam, 08.00 sampai 17.00 WIB." />
                     </div>
                   )}
                 </fieldset>

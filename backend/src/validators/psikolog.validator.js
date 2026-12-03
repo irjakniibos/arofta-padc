@@ -10,7 +10,8 @@ module.exports = {
     body('pengalaman_tahun').optional({ values: 'null' }).isInt({ min: 0, max: 60 }).toInt(),
     v.text('profil_singkat', 2000), v.noHp('no_hp'),
   ],
-  jadwal: [v.date('tanggal', { optional: false }), v.time('jam_mulai'), v.time('jam_selesai'), tipe()],
+  // Jam selesai dihitung server (slot 1 jam); bila dikirim harus sama dengan jam mulai + 1 jam
+  jadwal: [v.date('tanggal', { optional: false }), v.time('jam_mulai'), body('jam_selesai').optional({ values: 'null' }).matches(/^([01]\d|2[0-3]):[0-5]\d(:00)?$/).withMessage('Format jam HH:mm'), tipe()],
   jadwalUpdate: [
     v.date('tanggal'),
     body('jam_mulai').optional().matches(/^([01]\d|2[0-3]):[0-5]\d(:00)?$/).withMessage('Format jam HH:mm'),
@@ -23,7 +24,7 @@ module.exports = {
     body('hari.*').isInt({ min: 1, max: 7 }).withMessage('Hari 1 (Senin) s.d. 7 (Minggu)').toInt(),
     body('slot').isArray({ min: 1, max: 12 }).withMessage('Isi minimal satu slot jam (maks 12)'),
     body('slot.*.jam_mulai').matches(/^([01]\d|2[0-3]):[0-5]\d(:00)?$/).withMessage('Format jam HH:mm'),
-    body('slot.*.jam_selesai').matches(/^([01]\d|2[0-3]):[0-5]\d(:00)?$/).withMessage('Format jam HH:mm'),
+    body('slot.*.jam_selesai').optional({ values: 'null' }).matches(/^([01]\d|2[0-3]):[0-5]\d(:00)?$/).withMessage('Format jam HH:mm'),
     tipe(),
   ],
   listJadwal: [...v.pagination, query('dari').optional().isISO8601(), query('sampai').optional().isISO8601(), query('status').optional().isIn(['Tersedia', 'Dipesan', 'Ditutup'])],

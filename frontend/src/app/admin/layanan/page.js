@@ -79,7 +79,7 @@ export default function LayananAdminPage() {
               {/* onRowClick telah dihapus di sini */}
               <Table rowKey="id_layanan" rows={data} empty="Belum ada layanan." 
                 columns={[
-                  { key: 'nama', label: 'Layanan', render: (l) => <><span className="block font-medium">{l.nama_layanan}</span><span className="text-[13px] text-ink-faint">{l.kategori}</span></> },
+                  { key: 'nama', label: 'Layanan', render: (l) => <><span className="block font-medium">{l.nama_layanan}</span><span className="text-[13px] text-ink-faint">{l.jenis_layanan}, {l.kategori}</span></> },
                   { key: 'harga', label: 'Harga', className: 'tabular', render: (l) => rupiah(l.harga) },
                   { key: 'durasi', label: 'Durasi', render: (l) => durasi(l.durasi_menit) },
                   { key: 'template', label: 'Template laporan', render: (l) => l.template?.nama_template || <span className="text-ink-faint">Tanpa laporan</span> },

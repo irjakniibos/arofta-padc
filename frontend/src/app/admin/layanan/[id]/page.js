@@ -61,7 +61,7 @@ export default function FormLayananPage({ params }) {
   const baru = id === 'baru';
   const router = useRouter();
   const toast = useToast();
-  const [data, setData] = useState(baru ? { is_active: true, durasi_menit: 60, jenis_intake: 'Dewasa' } : null);
+  const [data, setData] = useState(baru ? { is_active: true, durasi_menit: 60, jenis_intake: 'Dewasa', jenis_layanan: 'Konsultasi' } : null);
   const [templates, setTemplates] = useState([]);
   const [error, setError] = useState(null);
   const [hapus, setHapus] = useState(false);

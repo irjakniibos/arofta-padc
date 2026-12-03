@@ -32,17 +32,23 @@ const KATEGORI_FEE = [
   ['Psikoterapi/Intervensi sederhana', 90000], ['Psikoterapi/Intervensi sedang', 125000], ['Psikoterapi/Intervensi kompleks', 200000],
 ];
 
-// [nama, kategori, deskripsi, harga, durasi, jenis_intake, kode_template, [kategori fee]]
+// [nama, jenis_layanan, kategori, deskripsi, harga, durasi, jenis_intake, kode_template, [kategori fee]]
+// Tes = dikerjakan klien di aplikasi pihak ketiga (link + kode token dikirim admin via WhatsApp), tanpa psikolog & fee.
+// Konsultasi = sesi 1 jam dengan psikolog; psikolog mengisi catatan klinis dan laporan hasil dari template.
 const LAYANAN = [
-  ['Tes Psikologi Anak', 'Anak dan Remaja', 'Pemeriksaan kecerdasan, potensi belajar, dan kepribadian anak.', 350000, 120, 'Anak', 'TES_ANAK',
-    ['Tester psikotes sedang', 'Skoring psikotes sedang', 'Penyusunan HPP sedang']],
-  ['Tes Minat Bakat & Penjurusan', 'Anak dan Remaja', 'Pemetaan minat, bakat, dan rekomendasi jurusan sekolah/kuliah.', 300000, 120, 'Dewasa', 'MINAT_BAKAT',
-    ['Tester psikotes sedang', 'Skoring psikotes sedang', 'Penyusunan HPP sedang']],
-  ['Asesmen Rekrutmen Karyawan', 'Industri', 'Asesmen psikologis untuk seleksi dan penempatan karyawan.', 400000, 180, 'Dewasa', 'REKRUTMEN',
-    ['Tester psikotes kompleks', 'Skoring psikotes kompleks', 'Penyusunan HPP sedang']],
-  ['Psikotes Umum', 'Masyarakat Umum', 'Pemeriksaan psikologis umum (kecerdasan, sikap kerja, kepribadian).', 300000, 150, 'Dewasa', 'PSIKOLOGI_UMUM',
-    ['Tester psikotes sedang', 'Skoring psikotes sedang', 'Penyusunan HPP sedang']],
-  ['Konseling Individu', 'Masyarakat Umum', 'Sesi konseling psikologi individual bersama psikolog.', 250000, 60, 'Dewasa', null,
+  ['Tes Psikologi Anak', 'Tes', 'Anak dan Remaja', 'Tes kecerdasan, potensi belajar, dan kepribadian anak secara daring.', 350000, 120, 'Anak', null, []],
+  ['Tes Minat Bakat & Penjurusan', 'Tes', 'Anak dan Remaja', 'Tes minat dan bakat untuk rekomendasi jurusan sekolah/kuliah secara daring.', 300000, 120, 'Dewasa', null, []],
+  ['Asesmen Rekrutmen Karyawan', 'Tes', 'Industri', 'Tes psikologis untuk seleksi dan penempatan karyawan secara daring.', 400000, 180, 'Dewasa', null, []],
+  ['Psikotes Umum', 'Tes', 'Masyarakat Umum', 'Tes psikologis umum (kecerdasan, sikap kerja, kepribadian) secara daring.', 300000, 150, 'Dewasa', null, []],
+  ['Konsultasi Hasil Tes Anak', 'Konsultasi', 'Anak dan Remaja', 'Konsultasi dengan psikolog untuk membahas hasil tes psikologi anak.', 250000, 60, 'Anak', 'TES_ANAK',
+    ['Konseling sedang', 'Penyusunan HPP sedang']],
+  ['Konsultasi Minat Bakat & Penjurusan', 'Konsultasi', 'Anak dan Remaja', 'Konsultasi hasil tes minat bakat dan rekomendasi jurusan.', 250000, 60, 'Dewasa', 'MINAT_BAKAT',
+    ['Konseling sedang', 'Penyusunan HPP sedang']],
+  ['Konsultasi Hasil Asesmen Rekrutmen', 'Konsultasi', 'Industri', 'Konsultasi dan penyusunan laporan hasil asesmen rekrutmen.', 300000, 60, 'Dewasa', 'REKRUTMEN',
+    ['Konseling sedang', 'Penyusunan HPP sedang']],
+  ['Konsultasi Psikologi Umum', 'Konsultasi', 'Masyarakat Umum', 'Konsultasi dengan psikolog untuk membahas hasil psikotes umum.', 250000, 60, 'Dewasa', 'PSIKOLOGI_UMUM',
+    ['Konseling sedang', 'Penyusunan HPP sedang']],
+  ['Konseling Individu', 'Konsultasi', 'Masyarakat Umum', 'Sesi konseling psikologi individual bersama psikolog.', 250000, 60, 'Dewasa', null,
     ['Konseling sedang']],
 ];
 
@@ -79,12 +85,13 @@ module.exports = {
     const [feeRows] = await qi.sequelize.query('SELECT id_kategori_fee, nama_kategori, nominal_default FROM kategori_fee');
     const feeByName = Object.fromEntries(feeRows.map((r) => [r.nama_kategori, r]));
 
-    for (const [nama, kategori, deskripsi, harga, durasi, intake, kodeTemplate, fees] of LAYANAN) {
+    for (const [nama, jenis, kategori, deskripsi, harga, durasi, intake, kodeTemplate, fees] of LAYANAN) {
       await qi.bulkInsert('layanan', [{
-        nama_layanan: nama, kategori, deskripsi, harga, durasi_menit: durasi, jenis_intake: intake,
+        nama_layanan: nama, jenis_layanan: jenis, kategori, deskripsi, harga, durasi_menit: durasi, jenis_intake: intake,
         id_template: kodeTemplate ? templateIds[kodeTemplate] : null, is_active: true, created_at: now, updated_at: now,
       }]);
       const [[l]] = await qi.sequelize.query('SELECT id_layanan FROM layanan WHERE nama_layanan = ?', { replacements: [nama] });
+      if (!fees.length) continue;
       await qi.bulkInsert('layanan_fee', fees.map((f) => ({
         id_layanan: l.id_layanan, id_kategori_fee: feeByName[f].id_kategori_fee, nominal: feeByName[f].nominal_default,
       })));

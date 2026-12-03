@@ -17,11 +17,16 @@ const JAM = 3600000;
 
 const hariIni = (plusHari = 0) => toDateString(new Date(Date.now() + plusHari * 86400000));
 const jam = (d) => d.toTimeString().slice(0, 5);
-/** Rentang waktu hari ini mulai `menit` dari sekarang; null bila melewati tengah malam (uji dilewati). */
-function rentangHariIni(menitMulai, durasiMenit) {
-  const mulai = new Date(Date.now() + menitMulai * 60000);
-  const selesai = new Date(mulai.getTime() + durasiMenit * 60000);
-  if (toDateString(mulai) !== toDateString() || toDateString(selesai) !== toDateString()) return null;
+/**
+ * Slot per jam hari ini: `plusJam` = 0 untuk jam yang sedang berjalan, 1 untuk jam bulat berikutnya.
+ * null bila jam tersebut di luar jam slot 08.00-16.00 (uji dilewati).
+ */
+function slotJamHariIni(plusJam) {
+  const mulai = new Date();
+  mulai.setMinutes(0, 0, 0);
+  mulai.setHours(mulai.getHours() + plusJam);
+  if (toDateString(mulai) !== toDateString() || mulai.getHours() < 8 || mulai.getHours() > 16) return null;
+  const selesai = new Date(mulai.getTime() + JAM);
   return { tanggal: toDateString(), jam_mulai: jam(mulai), jam_selesai: jam(selesai) };
 }
 
@@ -59,6 +64,11 @@ beforeAll(async () => {
   expect(reg.status).toBe(201);
   ctx.idKlienBaru = reg.body.data.id_klien;
   klienBaru = await loginAs('uji.aturan@mail.com', 'Rahasia123');
+  // Data diri wajib lengkap (termasuk nomor WhatsApp) sebelum memesan
+  expect((await klienBaru.put(`${BASE}/klien/profil/${ctx.idKlienBaru}`).send({
+    jenis_kelamin: 'Perempuan', tempat_lahir: 'Sukoharjo', tanggal_lahir: '1998-02-02', alamat_rumah: 'Kartasura', no_hp: '081277770000',
+    agama: 'Islam', kewarganegaraan: 'Indonesia', suku_bangsa: 'Jawa', pendidikan_terakhir: 'S1', pekerjaan: 'Guru', status_pernikahan: 'Belum Menikah',
+  })).status).toBe(200);
 
   ctx.slot = [];
   for (let i = 0; i < 4; i += 1) ctx.slot.push(await buatSlot(ctx.idPsikolog2, hariIni(20 + i), '10:00', '11:00'));
@@ -76,8 +86,24 @@ describe('Batas waktu booking dan batas bayar', () => {
     expect(booking.hitungBatasBayar(new Date('2026-10-12T09:45:00'), aturan, now)).toEqual(new Date('2026-10-12T09:30:00'));
   });
 
+  test('slot jadwal wajib per jam antara 08.00 dan 16.00 dengan durasi 1 jam', async () => {
+    const url = `${BASE}/admin/psikolog/${ctx.idPsikolog2}/jadwal`;
+    const tgl = hariIni(30);
+    expect((await admin.post(url).send({ tanggal: tgl, jam_mulai: '09:30', tipe_sesi: 'Keduanya' })).status).toBe(400);
+    expect((await admin.post(url).send({ tanggal: tgl, jam_mulai: '07:00', tipe_sesi: 'Keduanya' })).status).toBe(400);
+    expect((await admin.post(url).send({ tanggal: tgl, jam_mulai: '17:00', tipe_sesi: 'Keduanya' })).status).toBe(400);
+    expect((await admin.post(url).send({ tanggal: tgl, jam_mulai: '10:00', jam_selesai: '12:00', tipe_sesi: 'Keduanya' })).status).toBe(400);
+    const ok = await admin.post(url).send({ tanggal: tgl, jam_mulai: '16:00', tipe_sesi: 'Keduanya' });
+    expect(ok.status).toBe(201);
+    expect(ok.body.data.jam_selesai).toMatch(/^17:00/);
+    const bulk = await psikolog2.post(`${BASE}/psikolog/jadwal/bulk`).send({
+      tanggal_mulai: hariIni(31), tanggal_selesai: hariIni(31), hari: [1, 2, 3, 4, 5, 6, 7], slot: [{ jam_mulai: '12:00' }, { jam_mulai: '13:00' }], tipe_sesi: 'Online',
+    });
+    expect(bulk.body.data).toMatchObject({ dibuat: 2 });
+  });
+
   test('slot yang dimulai kurang dari 3 jam lagi tidak tampil untuk klien dan booking online ditolak', async () => {
-    const r = rentangHariIni(60, 30);
+    const r = slotJamHariIni(1);
     if (!r) return;
     ctx.slotDekat = await buatSlot(ctx.idPsikolog2, r.tanggal, r.jam_mulai, r.jam_selesai);
     const tersedia = await klienBaru.get(`${BASE}/jadwal/tersedia?id_psikolog=${ctx.idPsikolog2}&tanggal=${r.tanggal}`);
@@ -117,9 +143,10 @@ describe('Maksimal booking belum dibayar per akun', () => {
 });
 
 describe('Notifikasi admin atas aksi klien', () => {
-  test('admin diberi tahu saat klien baru mendaftar dan saat klien membatalkan booking', async () => {
+  test('admin diberi tahu saat klien baru mendaftar, memesan, dan membatalkan pesanan', async () => {
     expect(await notifTerbaru(admin, 'Klien baru mendaftar: Klien Uji Aturan')).toBeDefined();
-    expect(await notifTerbaru(admin, `Booking ${ctx.sesiB.kode_booking} dibatalkan klien`)).toBeDefined();
+    expect((await notifTerbaru(admin, `Pesanan baru ${ctx.sesiA.kode_booking}`)).pesan).toMatch(/WhatsApp/);
+    expect(await notifTerbaru(admin, `Pesanan ${ctx.sesiB.kode_booking} dibatalkan klien`)).toBeDefined();
   });
 });
 
@@ -129,14 +156,16 @@ describe('Proses otomatis pembayaran', () => {
     expect(await pembayaran.batalkanKedaluwarsa()).toBeGreaterThanOrEqual(1);
     expect(await statusSesi(ctx.sesiA.id_sesi)).toBe('Batal');
     expect(await statusSlot(ctx.slot[0])).toBe('Tersedia');
-    expect(await notifTerbaru(klienBaru, `Booking ${ctx.sesiA.kode_booking} dibatalkan`)).toBeDefined();
+    expect(await notifTerbaru(klienBaru, `Pesanan ${ctx.sesiA.kode_booking} dibatalkan`)).toBeDefined();
   });
 
-  test('konfirmasi via WhatsApp memberi tahu admin; penolakan memberi batas bayar baru', async () => {
-    const k = await klienBaru.patch(`${BASE}/klien/sesi/${ctx.sesiC.id_sesi}/konfirmasi-pembayaran`);
-    expect(k.body.data.pembayaran.status_pembayaran).toBe('Menunggu Verifikasi');
-    const n = await notifTerbaru(admin, `Konfirmasi transfer ${ctx.sesiC.kode_booking}`);
-    expect(n.pesan).toMatch(/WhatsApp/);
+  test('detail pesanan klien tidak memuat rekening; penolakan memberi batas bayar baru', async () => {
+    const d = await klienBaru.get(`${BASE}/klien/sesi/${ctx.sesiC.id_sesi}`);
+    expect(d.body.data.info_pembayaran).toEqual({ kontak_whatsapp: expect.any(String) });
+    expect(d.body.data.pemesan.nama_lengkap).toBe('Klien Uji Aturan');
+    expect(d.body.data.pembayaran.status_pembayaran).toBe('Menunggu Pembayaran');
+    // endpoint konfirmasi lama sudah dihapus (konfirmasi lewat WhatsApp admin)
+    expect((await klienBaru.patch(`${BASE}/klien/sesi/${ctx.sesiC.id_sesi}/konfirmasi-pembayaran`)).status).toBe(404);
 
     await sequelize.query('UPDATE pembayaran SET batas_bayar = ? WHERE id_sesi = ?', { replacements: [new Date(Date.now() - JAM), ctx.sesiC.id_sesi] });
     const tolak = await admin.patch(`${BASE}/admin/pembayaran/${ctx.sesiC.pembayaran.id_pembayaran}/verifikasi`).send({ status: 'Ditolak', catatan_admin: 'Nominal transfer kurang' });
@@ -146,29 +175,27 @@ describe('Proses otomatis pembayaran', () => {
     // tagihan Ditolak tidak ikut dibatalkan selama batas bayar barunya belum lewat
     await pembayaran.batalkanKedaluwarsa();
     expect(await statusSesi(ctx.sesiC.id_sesi)).toBe('Terdaftar');
-    const ulang = await klienBaru.patch(`${BASE}/klien/sesi/${ctx.sesiC.id_sesi}/konfirmasi-pembayaran`);
-    expect(ulang.body.data.pembayaran.status_pembayaran).toBe('Menunggu Verifikasi');
   });
 
-  test('admin diperingatkan sekali bila sesi segera dimulai tetapi pembayaran belum diverifikasi', async () => {
-    const r = rentangHariIni(30, 60);
-    if (!r) return;
-    await sequelize.query('UPDATE sesi_asesmen SET tanggal = ?, waktu = ? WHERE id_sesi = ?', { replacements: [r.tanggal, `${r.jam_mulai}:00`, ctx.sesiC.id_sesi] });
+  test('admin diperingatkan sekali bila batas bayar tinggal kurang dari 1 jam dan belum Lunas', async () => {
+    await sequelize.query('UPDATE pembayaran SET batas_bayar = ?, peringatan_terkirim = FALSE WHERE id_sesi = ?', { replacements: [new Date(Date.now() + 30 * 60000), ctx.sesiC.id_sesi] });
     expect(await pembayaran.peringatkanBelumVerifikasi()).toBeGreaterThanOrEqual(1);
-    expect(await notifTerbaru(admin, `Segera verifikasi pembayaran ${ctx.sesiC.kode_booking}`)).toBeDefined();
+    expect(await notifTerbaru(admin, `Batas bayar ${ctx.sesiC.kode_booking} segera berakhir`)).toBeDefined();
     const [[p]] = await sequelize.query('SELECT peringatan_terkirim FROM pembayaran WHERE id_sesi = ?', { replacements: [ctx.sesiC.id_sesi] });
     expect(Boolean(p.peringatan_terkirim)).toBe(true);
-    ctx.sesiDekat = true;
+    expect(await pembayaran.peringatkanBelumVerifikasi()).toBe(0);
   });
 
-  test('pengingat jadwal otomatis berisi tautan sesi dikirim ke klien dan psikolog (KF-08, KF-09, KF-17)', async () => {
-    if (!ctx.sesiDekat) return;
+  test('pengingat jadwal otomatis ke klien dan psikolog; tautan/lokasi lewat WhatsApp (KF-08, KF-09, KF-17)', async () => {
+    const r = slotJamHariIni(1);
+    if (!r) return;
+    await sequelize.query('UPDATE sesi_asesmen SET tanggal = ?, waktu = ? WHERE id_sesi = ?', { replacements: [r.tanggal, `${r.jam_mulai}:00`, ctx.sesiC.id_sesi] });
     await admin.patch(`${BASE}/admin/pembayaran/${ctx.sesiC.pembayaran.id_pembayaran}/verifikasi`).send({ status: 'Lunas' });
-    await admin.patch(`${BASE}/admin/sesi/${ctx.sesiC.id_sesi}/tautan`).send({ tautan_zoom: 'https://zoom.us/j/uji-pengingat' });
+    expect((await notifTerbaru(klienBaru, `Pembayaran ${ctx.sesiC.kode_booking} terverifikasi`)).pesan).toMatch(/Tautan Zoom dikirim admin melalui WhatsApp/);
     expect(await reminder.run()).toBeGreaterThanOrEqual(1);
     const [[s]] = await sequelize.query('SELECT reminder_terkirim FROM sesi_asesmen WHERE id_sesi = ?', { replacements: [ctx.sesiC.id_sesi] });
     expect(Boolean(s.reminder_terkirim)).toBe(true);
-    expect((await notifTerbaru(klienBaru, `Pengingat sesi ${ctx.sesiC.kode_booking}`)).pesan).toMatch(/zoom\.us\/j\/uji-pengingat/);
+    expect((await notifTerbaru(klienBaru, `Pengingat sesi ${ctx.sesiC.kode_booking}`)).pesan).toMatch(/WhatsApp/);
     expect(await notifTerbaru(psikolog2, `Pengingat sesi ${ctx.sesiC.kode_booking}`)).toBeDefined();
     expect(await reminder.run()).toBe(0); // tidak dikirim dua kali
   });
@@ -180,6 +207,7 @@ describe('Alokasi ulang dan perubahan nominal oleh Admin', () => {
     expect(b.status).toBe(201);
     ctx.sesiD = b.body.data;
     const tujuan = await buatSlot(ctx.idPsikolog1, hariIni(26), '13:00', '14:00');
+    expect((await admin.patch(`${BASE}/admin/sesi/${ctx.sesiD.id_sesi}/tautan`).send({ tautan_zoom: 'https://zoom.us/j/1' })).status).toBe(404);
     const res = await admin.patch(`${BASE}/admin/sesi/${ctx.sesiD.id_sesi}/alokasi`).send({ id_jadwal: tujuan });
     expect(res.status).toBe(200);
     expect(res.body.data.psikolog.id_psikolog).toBe(ctx.idPsikolog1);
@@ -218,7 +246,7 @@ describe('Booking oleh Admin untuk kebutuhan mendesak', () => {
   });
 
   test('walk-in tanpa akun dengan slot baru saat itu juga: langsung Lunas, fee psikolog tetap sesuai tarif', async () => {
-    const r = rentangHariIni(-10, 60);
+    const r = slotJamHariIni(0);
     if (!r) return;
     const res = await admin.post(`${BASE}/admin/booking`).send({
       ...dasar(), klien_mode: 'tanpa_akun', nama_lengkap: 'Ibu Walk In', no_hp: '081299990000',
@@ -250,21 +278,14 @@ describe('Booking oleh Admin untuk kebutuhan mendesak', () => {
     expect(kurang.body.errors.map((e) => e.field)).toEqual(expect.arrayContaining(['jenis_kelamin', 'tempat_lahir', 'agama']));
     expect((await admin.put(base).send({
       jenis_kelamin: 'Perempuan', tempat_lahir: 'Sukoharjo', tanggal_lahir: '1990-01-01', alamat_rumah: 'Kartasura',
-      agama: 'Islam', pendidikan_terakhir: 'S1', pekerjaan: 'Guru', status_pernikahan: 'Menikah',
+      agama: 'Islam', kewarganegaraan: 'Indonesia', suku_bangsa: 'Jawa', pendidikan_terakhir: 'S1', pekerjaan: 'Guru', status_pernikahan: 'Menikah',
     })).status).toBe(200);
-    expect((await admin.put(`${base}/intake-dewasa`).send({ pernyataan_benar: true })).status).toBe(422);
-    expect((await admin.put(`${base}/intake-dewasa`).send({
-      kegemaran_hobi: 'Membaca', kelebihan: 'Teliti', kekurangan: 'Mudah cemas', keluhan_saat_ini: 'Sulit tidur',
-      harapan_pemeriksaan: 'Lebih tenang', pernyataan_benar: false,
-    })).status).toBe(422);
-    expect((await admin.put(`${base}/intake-dewasa`).send({
-      kegemaran_hobi: 'Membaca', kelebihan: 'Teliti', kekurangan: 'Mudah cemas', keluhan_saat_ini: 'Sulit tidur',
-      harapan_pemeriksaan: 'Lebih tenang', pernyataan_benar: true,
-    })).status).toBe(200);
+    // Bagian B (kegiatan lainnya) boleh diisi sebagian
+    expect((await admin.put(`${base}/intake-dewasa`).send({ kegemaran_hobi: 'Membaca' })).status).toBe(200);
     expect((await admin.post(`${base}/keluarga`).send({ kategori: 'Pasangan', nama: 'Bapak Contoh' })).status).toBe(201);
     const detail = await admin.get(base);
     expect(detail.body.data.pekerjaan).toBe('Guru');
-    expect(detail.body.data.intakeDewasa.pernyataan_benar).toBe(true);
+    expect(detail.body.data.intakeDewasa.kegemaran_hobi).toBe('Membaca');
     expect((await klien2.put(base).send({ pekerjaan: 'X' })).status).toBe(403);
     expect((await klien2.put(`${BASE}/klien/profil/${ctx.idKlienWalkIn}`).send({ pekerjaan: 'X' })).status).toBe(404);
   });

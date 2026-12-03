@@ -15,6 +15,7 @@ async function run() {
     where: {
       status_asesmen: STATUS_SESI.TERDAFTAR,
       reminder_terkirim: false,
+      id_psikolog: { [Op.ne]: null }, // pesanan Tes tidak punya jadwal sesi
       tanggal: { [Op.between]: [toDateString(now), toDateString(batas)] },
     },
     include: [
@@ -31,15 +32,17 @@ async function run() {
     const mulai = combineDateTime(s.tanggal, s.waktu);
     if (mulai <= now || mulai > batas) continue;
     const jadwal = `${formatTanggalIndo(s.tanggal)} pukul ${String(s.waktu).slice(0, 5)} WIB`;
-    let detail;
-    if (s.tipe_sesi === TIPE_SESI.ONLINE) detail = s.tautan_zoom ? `Tautan sesi: ${s.tautan_zoom}` : 'Tautan sesi daring akan segera dikirim oleh admin.';
-    else detail = s.lokasi_ruangan ? `Lokasi: ${s.lokasi_ruangan}` : 'Silakan datang ke klinik AROFTA PADC.';
+    const detail = s.tipe_sesi === TIPE_SESI.ONLINE
+      ? 'Tautan Zoom dikirim admin melalui WhatsApp. Hubungi admin bila belum menerimanya.'
+      : 'Lokasi sesi dikirim admin melalui WhatsApp. Hubungi admin bila belum menerimanya.';
 
     await notif.kirim({ idUser: s.klien.id_user, idSesi: s.id_sesi, tipe: TIPE_NOTIF.JADWAL, judul: `Pengingat sesi ${s.kode_booking}`, pesan: `Sesi ${s.layanan.nama_layanan} Anda dijadwalkan ${jadwal} (${s.tipe_sesi}).\n${detail}` });
     await notif.kirim({ idUser: s.psikolog.id_user, idSesi: s.id_sesi, tipe: TIPE_NOTIF.JADWAL, judul: `Pengingat sesi ${s.kode_booking}`, pesan: `Sesi ${s.layanan.nama_layanan} bersama ${s.klien.nama_lengkap} pada ${jadwal} (${s.tipe_sesi}).\n${detail}` });
-    if (s.tipe_sesi === TIPE_SESI.ONLINE && !s.tautan_zoom) {
-      await notif.kirimKeAdmin({ idSesi: s.id_sesi, tipe: TIPE_NOTIF.TAUTAN, email: true, judul: `Tautan sesi ${s.kode_booking} belum diisi`, pesan: `Sesi online ${jadwal} belum memiliki tautan. Mohon input tautan Zoom.` });
-    }
+    await notif.kirimKeAdmin({
+      idSesi: s.id_sesi, tipe: TIPE_NOTIF.TAUTAN, email: false,
+      judul: `Sesi ${s.kode_booking} segera dimulai`,
+      pesan: `Sesi ${s.tipe_sesi} ${s.klien.nama_lengkap} pada ${jadwal}. Pastikan ${s.tipe_sesi === TIPE_SESI.ONLINE ? 'tautan Zoom' : 'lokasi sesi'} sudah dikirim melalui WhatsApp.`,
+    });
     await s.update({ reminder_terkirim: true });
     terkirim += 1;
   }

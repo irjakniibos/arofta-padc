@@ -1,6 +1,7 @@
 const psikolog = require('../services/psikolog.service');
 const jadwal = require('../services/jadwal.service');
 const sesi = require('../services/sesi.service');
+const kirimHasilTes = require('../utils/kirimHasilTes');
 const klinis = require('../services/klinis.service');
 const laporan = require('../services/laporan.service');
 const fee = require('../services/fee.service');
@@ -28,6 +29,7 @@ exports.deleteJadwal = async (req, res) => { await jadwal.remove(pid(req), req.p
 
 exports.listSesi = async (req, res) => { const r = await sesi.list(req.query, scope(req)); return ok(res, r.rows, 'Berhasil', r.meta); };
 exports.detailSesi = async (req, res) => ok(res, await sesi.detail(req.params.id, scope(req)));
+exports.hasilTes = async (req, res) => kirimHasilTes(res, await sesi.hasilTes(req.params.id, scope(req)));
 exports.ubahStatus = async (req, res) => {
   const data = await sesi.ubahStatus(req.params.id, req.validated.status, scope(req));
   await audit.log(req, 'STATUS_SESI', 'sesi_asesmen', req.params.id, req.validated.status);

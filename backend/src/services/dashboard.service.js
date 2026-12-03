@@ -7,31 +7,41 @@ const sesiService = require('./sesi.service');
 const keuangan = require('./keuangan.service');
 
 const SESI_RINGKAS = {
-  attributes: ['id_sesi', 'kode_booking', 'tanggal', 'waktu', 'tipe_sesi', 'status_asesmen', 'tautan_zoom', 'lokasi_ruangan'],
+  attributes: ['id_sesi', 'kode_booking', 'tanggal', 'waktu', 'tipe_sesi', 'status_asesmen'],
   include: [
     { model: Klien, as: 'klien', attributes: ['nama_lengkap'] },
     { model: Psikolog, as: 'psikolog', attributes: ['nama_lengkap'] },
-    { model: Layanan, as: 'layanan', attributes: ['nama_layanan'] },
+    { model: Layanan, as: 'layanan', attributes: ['nama_layanan', 'jenis_layanan'] },
   ],
 };
+const ADA_JADWAL = { id_psikolog: { [Op.ne]: null } }; // pesanan Tes tidak punya jadwal sesi
 
 async function admin() {
   const today = toDateString();
   const in7 = toDateString(new Date(Date.now() + 7 * 86400000));
-  const [totalKlien, psikologAktif, statusSesi, menungguVerifikasi, laporanTertunda, sesiHariIni, sesiMendatang, keuanganBulanIni] = await Promise.all([
+  const [totalKlien, psikologAktif, statusSesi, menungguVerifikasi, laporanTertunda, sesiHariIni, sesiMendatang, keuanganBulanIni, tesPerluLink] = await Promise.all([
     Klien.count(),
     Psikolog.count({ include: [{ model: User, as: 'akun', where: { is_active: true }, attributes: [] }] }),
     sesiService.ringkasanStatus(),
-    Pembayaran.count({ where: { status_pembayaran: STATUS_BAYAR.MENUNGGU_VERIFIKASI } }),
+    // Pesanan yang menunggu admin: belum dibayar/belum ditandai Lunas
+    Pembayaran.count({
+      where: { status_pembayaran: [STATUS_BAYAR.MENUNGGU_PEMBAYARAN, STATUS_BAYAR.MENUNGGU_VERIFIKASI] },
+      include: [{ model: SesiAsesmen, as: 'sesi', where: { status_asesmen: STATUS_SESI.TERDAFTAR }, attributes: [] }],
+    }),
     sequelize.query(
       `SELECT COUNT(*) AS n FROM sesi_asesmen s LEFT JOIN laporan_asesmen l ON l.id_sesi = s.id_sesi
        JOIN layanan ly ON ly.id_layanan = s.id_layanan
-       WHERE s.status_asesmen = :selesai AND ly.id_template IS NOT NULL AND (l.id_laporan IS NULL OR l.status_laporan <> :final)`,
+       WHERE s.status_asesmen = :selesai AND s.id_psikolog IS NOT NULL AND ly.id_template IS NOT NULL AND (l.id_laporan IS NULL OR l.status_laporan <> :final)`,
       { replacements: { selesai: STATUS_SESI.SELESAI, final: STATUS_LAPORAN.FINAL }, type: sequelize.QueryTypes.SELECT },
     ).then(([r]) => Number(r.n)),
-    SesiAsesmen.findAll({ ...SESI_RINGKAS, where: { tanggal: today, status_asesmen: { [Op.ne]: STATUS_SESI.BATAL } }, order: [['waktu', 'ASC']], limit: 50 }),
-    SesiAsesmen.count({ where: { tanggal: { [Op.gt]: today, [Op.lte]: in7 }, status_asesmen: STATUS_SESI.TERDAFTAR } }),
+    SesiAsesmen.findAll({ ...SESI_RINGKAS, where: { ...ADA_JADWAL, tanggal: today, status_asesmen: { [Op.ne]: STATUS_SESI.BATAL } }, order: [['waktu', 'ASC']], limit: 50 }),
+    SesiAsesmen.count({ where: { ...ADA_JADWAL, tanggal: { [Op.gt]: today, [Op.lte]: in7 }, status_asesmen: STATUS_SESI.TERDAFTAR } }),
     keuangan.laporanBulanan({}),
+    // Pesanan tes yang sudah Lunas tetapi link + token belum dikirim
+    SesiAsesmen.count({
+      where: { id_psikolog: null, status_asesmen: STATUS_SESI.TERDAFTAR },
+      include: [{ model: Pembayaran, as: 'pembayaran', where: { status_pembayaran: STATUS_BAYAR.LUNAS }, attributes: [] }],
+    }),
   ]);
   return {
     total_klien: totalKlien,
@@ -42,6 +52,7 @@ async function admin() {
     laporan_belum_final: laporanTertunda,
     sesi_7_hari_ke_depan: sesiMendatang,
     sesi_hari_ini: sesiHariIni,
+    tes_perlu_link: tesPerluLink,
     keuangan_bulan_ini: { pemasukan: keuanganBulanIni.pemasukan, pengeluaran: keuanganBulanIni.pengeluaran.total, surplus: keuanganBulanIni.surplus },
   };
 }
@@ -77,7 +88,7 @@ async function klien(idUser) {
   const today = toDateString();
   const klienIds = (await Klien.findAll({ where: { id_user: idUser }, attributes: ['id_klien'] })).map((k) => k.id_klien);
   const [mendatang, menungguBayar, laporan, notifBelumDibaca] = await Promise.all([
-    SesiAsesmen.findAll({ ...SESI_RINGKAS, attributes: SESI_RINGKAS.attributes.filter((a) => a !== 'tautan_zoom'), where: { id_klien: klienIds, tanggal: { [Op.gte]: today }, status_asesmen: [STATUS_SESI.TERDAFTAR, STATUS_SESI.BERJALAN] }, order: [['tanggal', 'ASC'], ['waktu', 'ASC']], limit: 5 }),
+    SesiAsesmen.findAll({ ...SESI_RINGKAS, where: { id_klien: klienIds, tanggal: { [Op.gte]: today }, status_asesmen: [STATUS_SESI.TERDAFTAR, STATUS_SESI.BERJALAN] }, order: [['tanggal', 'ASC'], ['waktu', 'ASC']], limit: 5 }),
     Pembayaran.count({ where: { status_pembayaran: [STATUS_BAYAR.MENUNGGU_PEMBAYARAN, STATUS_BAYAR.DITOLAK] }, include: [{ model: SesiAsesmen, as: 'sesi', where: { id_klien: klienIds }, attributes: [] }] }),
     LaporanAsesmen.count({ where: { status_laporan: STATUS_LAPORAN.FINAL }, include: [{ model: SesiAsesmen, as: 'sesi', where: { id_klien: klienIds }, attributes: [] }] }),
     Notifikasi.count({ where: { id_user: idUser, is_read: false } }),

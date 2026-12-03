@@ -8,7 +8,7 @@ import { useFormSubmit } from '@/components/form/useForm';
 import { Loading, ErrorState } from '@/components/ui/DataState';
 import { useApi } from '@/lib/use-api';
 import { api } from '@/lib/api';
-import { API_URL } from '@/lib/config'; // FOTO
+import { fotoPsikolog } from '@/lib/foto';
 import { pickFields } from '@/lib/form-defs';
 import { useAuth } from '@/lib/auth-context';
 
@@ -74,7 +74,7 @@ export default function ProfilPsikologPage() {
   if (loading && !data) return <Loading />;
   if (error) return <ErrorState message={error} onRetry={reload} />;
 
-  const fotoSrc = data.punya_foto ? `${API_URL}/public/psikolog/${data.id_psikolog}/foto?v=${data.foto_versi}` : null; // FOTO
+  const fotoSrc = fotoPsikolog(data);
   const btn = 'rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60'; // FOTO
 
   return (

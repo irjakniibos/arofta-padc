@@ -149,15 +149,34 @@ async function saveIntakeAnak(idUser, idKlien, data) {
   return getIntakeAnak(idKlien);
 }
 
-/** Memastikan formulir intake sudah diisi sebelum booking layanan. */
-async function assertIntakeLengkap(idKlien, jenisIntake) {
-  if (jenisIntake === JENIS_INTAKE.DEWASA) {
-    const i = await IntakeDewasa.findOne({ where: { id_klien: idKlien }, attributes: ['pernyataan_benar'] });
-    if (!i || !i.pernyataan_benar) throw AppError.badRequest('Lengkapi Formulir Identitas Klien (intake dewasa) dan centang pernyataan sebelum booking');
-  } else if (jenisIntake === JENIS_INTAKE.ANAK) {
-    const i = await IntakeAnak.findOne({ where: { id_klien: idKlien }, attributes: ['id_intake_anak'] });
-    if (!i) throw AppError.badRequest('Lengkapi Formulir Informasi Riwayat Anak sebelum booking');
+/**
+ * Memastikan formulir klien lengkap sebelum memesan layanan:
+ * - profil utama akun (pemesan) lengkap, termasuk nomor WhatsApp yang dipakai admin untuk konfirmasi;
+ * - profil yang diperiksa: dewasa = data pribadi + minimal satu data orang tua/keluarga (bagian A),
+ *   anak = data anak + sekolah/kelas + data ayah atau ibu (bagian A dan B).
+ * Kegiatan lainnya (dewasa B) dan saudara/serumah (anak C, D) boleh kosong.
+ */
+async function assertFormLengkap(klien, jenisIntake) {
+  const pesan = (nama, errors) => `Lengkapi formulir ${nama} sebelum memesan: ${errors.map((e) => e.msg.replace(' wajib diisi', '')).join(', ')} masih kosong`;
+  if (klien.id_user) {
+    const utama = klien.hubungan_akun === 'Diri Sendiri' ? klien
+      : await Klien.findOne({ where: { id_user: klien.id_user, hubungan_akun: 'Diri Sendiri' } });
+    if (utama) {
+      const kurang = wajib.profilKosong(utama.toJSON());
+      if (kurang.length) throw new AppError(pesan('data diri Anda', kurang), 400, kurang);
+    }
   }
+  if (jenisIntake === JENIS_INTAKE.TIDAK_ADA) return;
+  const data = klien.toJSON();
+  const kurang = wajib.profilKosong(data);
+  const anak = jenisIntake === JENIS_INTAKE.ANAK || klien.hubungan_akun === 'Anak';
+  if (anak) {
+    const i = await IntakeAnak.findOne({ where: { id_klien: klien.id_klien }, attributes: ['nama_sekolah', 'kelas'] });
+    kurang.push(...wajib.intakeAnakKosong(i ? i.toJSON() : {}));
+  }
+  const ortu = await KeluargaKlien.count({ where: { id_klien: klien.id_klien, kategori: ['Ayah', 'Ibu'] } });
+  if (!ortu) kurang.push({ field: 'keluarga', msg: 'Data ayah atau ibu wajib diisi' });
+  if (kurang.length) throw new AppError(pesan(anak ? `riwayat anak (${klien.nama_lengkap})` : `identitas ${klien.nama_lengkap}`, kurang), 400, kurang);
 }
 
 /** Data lengkap klien (dipakai Admin & psikolog yang menangani). */
@@ -220,6 +239,6 @@ async function riwayatSesi(idKlien) {
 module.exports = {
   STAF, assertOwner, listProfil, createProfil, updateProfil, deleteProfil,
   listChild, createChild, updateChild, deleteChild, CHILD,
-  getIntakeDewasa, saveIntakeDewasa, getIntakeAnak, saveIntakeAnak, assertIntakeLengkap,
+  getIntakeDewasa, saveIntakeDewasa, getIntakeAnak, saveIntakeAnak, assertFormLengkap,
   getDetailLengkap, getProfilLengkapMilik, listAdmin, riwayatSesi,
 };

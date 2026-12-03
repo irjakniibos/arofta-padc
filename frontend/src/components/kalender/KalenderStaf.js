@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Plus, Repeat, Trash2, Lock, LockOpen } from 'lucide-react';
+import { JAM_SLOT, jamSelesaiSlot } from '@/lib/config';
 import KalenderBulan, { isoTanggal } from './KalenderBulan';
 import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
@@ -81,7 +82,7 @@ export default function KalenderStaf({ mode }) {
     setSaving(true);
     try {
       if (modal === 'satu') {
-        await api.post(base, { tanggal: form.tanggal, jam_mulai: form.jam_mulai, jam_selesai: form.jam_selesai, tipe_sesi: form.tipe_sesi });
+        await api.post(base, { tanggal: form.tanggal, jam_mulai: form.jam_mulai, tipe_sesi: form.tipe_sesi });
         toast('Slot jadwal ditambahkan');
       } else {
         const r = await api.post(`${base}/bulk`, {
@@ -89,7 +90,7 @@ export default function KalenderStaf({ mode }) {
           tanggal_selesai: form.tanggal_selesai,
           hari: form.hari,
           tipe_sesi: form.tipe_sesi,
-          slot: form.slot.filter((s) => s.jam_mulai && s.jam_selesai),
+          slot: [...form.jam].sort().map((m) => ({ jam_mulai: m })),
         });
         toast(`${r.data.dibuat} slot dibuat${r.data.dilewati ? `, ${r.data.dilewati} dilewati karena bentrok/lewat` : ''}`);
       }
@@ -115,7 +116,7 @@ export default function KalenderStaf({ mode }) {
   };
 
   const bukaSatu = () => {
-    setForm({ tanggal: dipilih, jam_mulai: '09:00', jam_selesai: '11:00', tipe_sesi: 'Keduanya' });
+    setForm({ tanggal: dipilih, jam_mulai: '09:00', tipe_sesi: 'Keduanya' });
     setModal('satu');
   };
   const bukaBulk = () => {
@@ -126,12 +127,9 @@ export default function KalenderStaf({ mode }) {
     setForm({
       tanggal_mulai: isoLokal(awal),
       tanggal_selesai: isoLokal(akhir),
-      hari: [1, 2, 3, 4, 5],
+      hari: HARI.map(([v]) => v),
       tipe_sesi: 'Keduanya',
-      slot: [
-        { jam_mulai: '09:00', jam_selesai: '11:00' },
-        { jam_mulai: '13:00', jam_selesai: '15:00' },
-      ],
+      jam: [...JAM_SLOT],
     });
     setModal('bulk');
   };
@@ -280,8 +278,8 @@ export default function KalenderStaf({ mode }) {
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Tanggal" type="date" required className="sm:col-span-2" value={form.tanggal || ''} onChange={(e) => setForm({ ...form, tanggal: e.target.value })} />
-          <Input label="Jam mulai" type="time" required value={form.jam_mulai || ''} onChange={(e) => setForm({ ...form, jam_mulai: e.target.value })} />
-          <Input label="Jam selesai" type="time" required value={form.jam_selesai || ''} onChange={(e) => setForm({ ...form, jam_selesai: e.target.value })} />
+          <Select label="Jam mulai" required value={form.jam_mulai || ''} options={JAM_SLOT.map((m) => ({ value: m, label: `${m} WIB` }))} onChange={(e) => setForm({ ...form, jam_mulai: e.target.value })} />
+          <Input label="Jam selesai" disabled value={form.jam_mulai ? `${jamSelesaiSlot(form.jam_mulai)} WIB` : ''} hint="Satu slot berdurasi 1 jam" />
           <Select label="Jenis sesi" className="sm:col-span-2" value={form.tipe_sesi} options={TIPE} onChange={(e) => setForm({ ...form, tipe_sesi: e.target.value })} />
         </div>
       </Modal>
@@ -321,38 +319,18 @@ export default function KalenderStaf({ mode }) {
             </fieldset>
             <fieldset>
               <legend className="mb-2 text-sm font-medium">Jam praktik</legend>
-              <div className="space-y-2">
-                {form.slot.map((s, i) => (
-                  <div key={i} className="flex items-end gap-2">
-                    <Input
-                      label={i === 0 ? 'Mulai' : undefined}
-                      type="time"
-                      value={s.jam_mulai}
-                      className="flex-1"
-                      onChange={(e) => setForm({ ...form, slot: form.slot.map((x, j) => (j === i ? { ...x, jam_mulai: e.target.value } : x)) })}
-                    />
-                    <Input
-                      label={i === 0 ? 'Selesai' : undefined}
-                      type="time"
-                      value={s.jam_selesai}
-                      className="flex-1"
-                      onChange={(e) => setForm({ ...form, slot: form.slot.map((x, j) => (j === i ? { ...x, jam_selesai: e.target.value } : x)) })}
-                    />
-                    <button
-                      type="button"
-                      className="mb-1 rounded-control p-2 text-danger hover:bg-danger-tint"
-                      aria-label="Hapus jam"
-                      disabled={form.slot.length === 1}
-                      onClick={() => setForm({ ...form, slot: form.slot.filter((_, j) => j !== i) })}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
+              <p className="mb-2 text-[13px] text-ink-faint">Setiap jam yang dipilih menjadi satu slot berdurasi 1 jam (08.00 sampai 17.00 WIB).</p>
+              <div className="flex flex-wrap gap-2">
+                {JAM_SLOT.map((m) => {
+                  const on = form.jam.includes(m);
+                  return (
+                    <label key={m} className={`cursor-pointer rounded-control border px-3 py-1.5 text-sm tabular ${on ? 'border-violet bg-violet-tint font-semibold text-violet-deep' : 'border-line'}`}>
+                      <input type="checkbox" className="sr-only" checked={on} onChange={() => setForm({ ...form, jam: on ? form.jam.filter((x) => x !== m) : [...form.jam, m] })} />
+                      {m}–{jamSelesaiSlot(m)}
+                    </label>
+                  );
+                })}
               </div>
-              <Button variant="ghost" size="sm" className="mt-2" onClick={() => setForm({ ...form, slot: [...form.slot, { jam_mulai: '', jam_selesai: '' }] })}>
-                <Plus className="h-4 w-4" />Tambah jam
-              </Button>
             </fieldset>
             <Select label="Jenis sesi" value={form.tipe_sesi} options={TIPE} onChange={(e) => setForm({ ...form, tipe_sesi: e.target.value })} />
           </div>

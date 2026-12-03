@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Logo from '@/components/brand/Logo';
+import KreditTiUmy from '@/components/brand/KreditTiUmy';
 
 /** Footer publik. Alamat & kontak dari pengaturan lembaga (tabel `pengaturan`, diubah Admin). */
 export default function SiteFooter({ info = {} }) {
@@ -43,6 +44,7 @@ export default function SiteFooter({ info = {} }) {
               <Link className="hover:text-violet-deep" href="/persetujuan-layanan">Persetujuan Layanan</Link>
             </nav>
           </div>
+          <KreditTiUmy className="border-t border-line pt-4" />
         </div>
       </div>
     </footer>

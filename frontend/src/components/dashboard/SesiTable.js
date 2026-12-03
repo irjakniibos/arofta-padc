@@ -23,7 +23,7 @@ export default function SesiTable({ rows, hrefBase, tampilKlien = true, tampilPs
               <td className="px-5 py-3 tabular">
                 <Link href={`${hrefBase}/${s.id_sesi}`} className="font-medium text-ink hover:text-violet-deep">
                   {tampilTanggal && <span className="block">{tanggal(s.tanggal)}</span>}
-                  <span className={tampilTanggal ? 'text-[13px] text-ink-soft' : ''}>{jam(s.waktu)} WIB, {s.tipe_sesi === 'Online' ? 'daring' : 'tatap muka'}</span>
+                  <span className={tampilTanggal ? 'text-[13px] text-ink-soft' : ''}>{s.waktu ? `${jam(s.waktu)} WIB, ${s.tipe_sesi === 'Online' ? 'online' : 'offline'}` : 'Pesanan tes'}</span>
                 </Link>
               </td>
               {tampilKlien && <td className="px-5 py-3">{s.klien?.nama_lengkap}</td>}

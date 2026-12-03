@@ -22,8 +22,8 @@ export default function AdminRingkasanPage() {
       {data && (
         <div className="space-y-6">
           <StatStrip items={[
-            { label: 'Menunggu verifikasi bayar', value: data.pembayaran_menunggu_verifikasi, href: '/admin/pembayaran', tone: 'alert' },
-            { label: 'Laporan belum final', value: data.laporan_belum_final, href: '/admin/sesi?status=Selesai', tone: 'alert' },
+            { label: 'Pembayaran belum lunas', value: data.pembayaran_menunggu_verifikasi, note: 'Cek bukti transfer di WhatsApp', href: '/admin/pembayaran', tone: 'alert' },
+            { label: 'Tes perlu dikirim link', value: data.tes_perlu_link, note: `${data.laporan_belum_final} laporan belum final`, href: '/admin/sesi?jenis=Tes&status=Terdaftar', tone: 'alert' },
             { label: 'Sesi aktif', value: data.sesi_aktif, note: `${data.sesi_7_hari_ke_depan} dalam 7 hari ke depan`, href: '/admin/sesi' },
             { label: 'Total klien', value: data.total_klien, note: `${data.psikolog_aktif} psikolog aktif`, href: '/admin/klien' },
           ]} />

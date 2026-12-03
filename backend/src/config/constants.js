@@ -55,6 +55,13 @@ const JENIS_INTAKE = Object.freeze({ DEWASA: 'Dewasa', ANAK: 'Anak', TIDAK_ADA: 
 
 const KATEGORI_LAYANAN = ['Anak dan Remaja', 'Industri', 'Masyarakat Umum'];
 
+// Tes = tes asesmen di aplikasi pihak ketiga (link + kode token dikirim admin via WhatsApp);
+// Konsultasi = sesi dengan psikolog pada slot jadwal per jam
+const JENIS_LAYANAN = Object.freeze({ TES: 'Tes', KONSULTASI: 'Konsultasi' });
+
+// Jam kerja admin (WIB) dan jam mulai slot konsultasi (per jam, setiap hari)
+const JAM_KERJA = Object.freeze({ MULAI: 8, SELESAI: 17, SLOT_PERTAMA: 8, SLOT_TERAKHIR: 16, DURASI_SLOT_MENIT: 60 });
+
 const TIPE_NOTIF = Object.freeze({
   JADWAL: 'Jadwal',
   PEMBAYARAN: 'Pembayaran',
@@ -109,6 +116,20 @@ const UPLOAD = Object.freeze({
   MAX_FILES: 1,
 });
 
+// Berkas hasil tes asesmen yang diunggah klien saat memesan konsultasi lanjutan
+const HASIL_TES = Object.freeze({
+  MAX_BYTES: 5 * 1024 * 1024,
+  // ekstensi -> MIME yang diterima
+  TIPE: {
+    '.pdf': ['application/pdf'],
+    '.png': ['image/png'],
+    '.jpg': ['image/jpeg'],
+    '.jpeg': ['image/jpeg'],
+    '.doc': ['application/msword'],
+    '.docx': ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  },
+});
+
 module.exports = {
   ROLES,
   STAFF_ROLES,
@@ -131,4 +152,7 @@ module.exports = {
   POLA_NO_HP,
   VERSI_PERSETUJUAN,
   UPLOAD,
+  JENIS_LAYANAN,
+  JAM_KERJA,
+  HASIL_TES,
 };

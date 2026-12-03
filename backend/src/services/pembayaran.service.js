@@ -4,7 +4,7 @@ const { sequelize, Pembayaran, SesiAsesmen, Klien, Layanan, Psikolog, User } = r
 const { STATUS_BAYAR, STATUS_SESI, TIPE_NOTIF } = require('../config/constants');
 const AppError = require('../utils/AppError');
 const { getPagination, buildMeta } = require('../utils/pagination');
-const { formatTanggalIndo, formatWaktuIndo, combineDateTime } = require('../utils/date');
+const { formatTanggalIndo, formatWaktuIndo, combineDateTime, addHours } = require('../utils/date');
 const notif = require('./notifikasi.service');
 const booking = require('./booking.service');
 const logger = require('../utils/logger');
@@ -13,7 +13,7 @@ const INCLUDE = [{
   model: SesiAsesmen, as: 'sesi', attributes: ['id_sesi', 'kode_booking', 'tanggal', 'waktu', 'tipe_sesi', 'status_asesmen'],
   include: [
     { model: Klien, as: 'klien', attributes: ['id_klien', 'id_user', 'nama_lengkap', 'no_hp'] },
-    { model: Layanan, as: 'layanan', attributes: ['nama_layanan'] },
+    { model: Layanan, as: 'layanan', attributes: ['nama_layanan', 'jenis_layanan'] },
     { model: Psikolog, as: 'psikolog', attributes: ['id_psikolog', 'id_user', 'nama_lengkap'] },
   ],
 }, { model: User, as: 'verifikator', attributes: ['email'] }];
@@ -47,29 +47,34 @@ async function verifikasi(id, { status, catatan_admin: catatan }, adminUser) {
     const s = p.sesi;
     const values = { status_pembayaran: status, catatan_admin: catatan || null, diverifikasi_oleh: adminUser.id_user, tanggal_verifikasi: new Date() };
     if (status === STATUS_BAYAR.DITOLAK) {
-      // Klien diberi waktu baru untuk mengonfirmasi ulang sesuai aturan batas bayar
-      values.batas_bayar = booking.hitungBatasBayar(combineDateTime(s.tanggal, s.waktu), await booking.aturanBooking());
+      // Klien diberi waktu baru untuk membayar ulang sesuai aturan batas bayar
+      const aturan = await booking.aturanBooking();
+      values.batas_bayar = s.waktu ? booking.hitungBatasBayar(combineDateTime(s.tanggal, s.waktu), aturan) : addHours(new Date(), aturan.batasBayarJam);
     }
     await p.update(values, { transaction: t });
 
-    const jadwal = `${formatTanggalIndo(s.tanggal)} pukul ${String(s.waktu).slice(0, 5)} WIB`;
+    const jadwal = s.waktu ? `${formatTanggalIndo(s.tanggal)} pukul ${String(s.waktu).slice(0, 5)} WIB` : null;
     if (status === STATUS_BAYAR.LUNAS) {
       await notif.kirim({
         idUser: s.klien.id_user, idSesi: s.id_sesi, tipe: TIPE_NOTIF.PEMBAYARAN, transaction: t,
         judul: `Pembayaran ${s.kode_booking} terverifikasi`,
-        pesan: `Pembayaran Anda untuk ${s.layanan.nama_layanan} telah diterima. Jadwal sesi: ${jadwal} (${s.tipe_sesi}). `
-          + (s.tipe_sesi === 'Online' ? 'Tautan sesi daring akan dikirim sebelum jadwal.' : 'Detail lokasi akan dikirim sebelum jadwal.'),
+        pesan: jadwal
+          ? `Pembayaran Anda untuk ${s.layanan.nama_layanan} telah diterima. Jadwal sesi: ${jadwal} (${s.tipe_sesi}). `
+            + `${s.tipe_sesi === 'Online' ? 'Tautan Zoom' : 'Lokasi sesi'} dikirim admin melalui WhatsApp.`
+          : `Pembayaran Anda untuk ${s.layanan.nama_layanan} telah diterima. Link dan kode token tes dikirim admin melalui WhatsApp.`,
       });
-      await notif.kirim({
-        idUser: s.psikolog.id_user, idSesi: s.id_sesi, tipe: TIPE_NOTIF.JADWAL, transaction: t,
-        judul: `Jadwal sesi baru ${s.kode_booking}`,
-        pesan: `Sesi ${s.layanan.nama_layanan} bersama ${s.klien.nama_lengkap} pada ${jadwal} (${s.tipe_sesi}) telah dikonfirmasi.`,
-      });
+      if (s.psikolog) {
+        await notif.kirim({
+          idUser: s.psikolog.id_user, idSesi: s.id_sesi, tipe: TIPE_NOTIF.JADWAL, transaction: t,
+          judul: `Jadwal sesi baru ${s.kode_booking}`,
+          pesan: `Sesi ${s.layanan.nama_layanan} bersama ${s.klien.nama_lengkap} pada ${jadwal} (${s.tipe_sesi}) telah dikonfirmasi.`,
+        });
+      }
     } else {
       await notif.kirim({
         idUser: s.klien.id_user, idSesi: s.id_sesi, tipe: TIPE_NOTIF.PEMBAYARAN, transaction: t,
         judul: `Pembayaran ${s.kode_booking} belum dapat diverifikasi`,
-        pesan: `Alasan: ${catatan}\nSilakan periksa kembali pembayaran Anda, lalu konfirmasi ulang melalui WhatsApp di halaman pembayaran `
+        pesan: `Alasan: ${catatan}\nSilakan periksa kembali pembayaran Anda dan hubungi admin melalui WhatsApp `
           + `paling lambat ${formatWaktuIndo(values.batas_bayar)}.`,
       });
     }
@@ -96,25 +101,26 @@ async function ubahNominal(id, { total_bayar: total, alasan_ubah_nominal: alasan
   return detail(id);
 }
 
-/** Job: peringatan ke Admin bila sesi segera dimulai tetapi konfirmasi pembayarannya belum diverifikasi. */
+/** Job: peringatan ke Admin bila batas bayar tinggal kurang dari 1 jam tetapi pembayaran belum ditandai Lunas. */
 async function peringatkanBelumVerifikasi() {
-  const aturan = await booking.aturanBooking();
   const now = new Date();
   const rows = await Pembayaran.findAll({
-    where: { status_pembayaran: STATUS_BAYAR.MENUNGGU_VERIFIKASI, peringatan_terkirim: false },
+    where: {
+      status_pembayaran: [STATUS_BAYAR.MENUNGGU_PEMBAYARAN, STATUS_BAYAR.MENUNGGU_VERIFIKASI, STATUS_BAYAR.DITOLAK],
+      peringatan_terkirim: false,
+      batas_bayar: { [Op.between]: [now, addHours(now, 1)] },
+    },
     include: INCLUDE,
     limit: 100,
   });
   let jumlah = 0;
   for (const p of rows) {
-    const mulai = combineDateTime(p.sesi.tanggal, p.sesi.waktu);
-    if (p.sesi.status_asesmen !== STATUS_SESI.TERDAFTAR || mulai <= now) continue;
-    if (mulai - now > aturan.sebelumSesiJam * 3600000) continue;
+    if (p.sesi.status_asesmen !== STATUS_SESI.TERDAFTAR) continue;
     await notif.kirimKeAdmin({
       idSesi: p.sesi.id_sesi, tipe: TIPE_NOTIF.PEMBAYARAN, email: true,
-      judul: `Segera verifikasi pembayaran ${p.sesi.kode_booking}`,
-      pesan: `Sesi ${p.sesi.klien.nama_lengkap} dimulai pukul ${String(p.sesi.waktu).slice(0, 5)} WIB, tetapi pembayarannya belum diverifikasi. `
-        + 'Psikolog belum dapat memulai sesi sebelum pembayaran Lunas.',
+      judul: `Batas bayar ${p.sesi.kode_booking} segera berakhir`,
+      pesan: `Pesanan ${p.sesi.klien.nama_lengkap} (${p.sesi.layanan.nama_layanan}) belum ditandai Lunas dan akan dibatalkan otomatis pada `
+        + `${formatWaktuIndo(new Date(p.batas_bayar))}. Bila bukti transfer sudah diterima di WhatsApp, tandai Lunas di menu Pembayaran.`,
     });
     await p.update({ peringatan_terkirim: true });
     jumlah += 1;
@@ -138,8 +144,8 @@ async function batalkanKedaluwarsa() {
         await booking.batalkan(sesi, 'Dibatalkan otomatis: melewati batas waktu pembayaran', t);
         await notif.kirim({
           idUser: sesi.klien.id_user, idSesi: sesi.id_sesi, tipe: TIPE_NOTIF.PEMBAYARAN, transaction: t,
-          judul: `Booking ${sesi.kode_booking} dibatalkan`,
-          pesan: 'Booking dibatalkan otomatis karena pembayaran tidak dikonfirmasi sampai batas waktu. Silakan lakukan booking ulang.',
+          judul: `Pesanan ${sesi.kode_booking} dibatalkan`,
+          pesan: 'Pesanan dibatalkan otomatis karena pembayaran belum diterima sampai batas waktu. Silakan pesan ulang.',
         });
       });
       jumlah += 1;

@@ -1,7 +1,8 @@
 /**
- * Pengujian end-to-end alur utama sistem:
- * register profil anak -> intake -> booking -> konfirmasi transfer -> verifikasi admin -> tautan sesi
- * -> sesi berjalan/selesai -> fee otomatis -> laporan template -> PDF -> unduh klien -> pencairan fee -> laporan keuangan.
+ * Pengujian end-to-end dua alur layanan (revisi Desember 2026):
+ * Alur 1 Tes  : formulir anak A-D -> pesan tes (tanpa jadwal) -> admin tandai Lunas -> link + token terkirim -> Selesai (tanpa fee).
+ * Alur 2 Konsultasi: pesan konsultasi terkait tes + unggah hasil tes (wajib) -> Lunas -> sesi berjalan/selesai
+ * -> fee otomatis -> laporan template -> PDF -> unduh klien -> pencairan fee -> laporan keuangan.
  */
 const { BASE, loginAs } = require('./helpers');
 const { sequelize } = require('../src/models');
@@ -9,6 +10,20 @@ const { toDateString } = require('../src/utils/date');
 
 let klien; let admin; let psikolog; let psikolog2; let klienLain;
 const ctx = {};
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n');
+
+const pesanKonsultasi = (agent, extra = {}) => {
+  const req = agent.post(`${BASE}/klien/booking`)
+    .field('id_klien', String(ctx.anak.id_klien))
+    .field('id_layanan', String(ctx.konsultasi.id_layanan))
+    .field('id_jadwal', String(extra.id_jadwal || ctx.slot.id_jadwal))
+    .field('tipe_sesi', 'Online')
+    .field('setuju_persetujuan', 'true');
+  if (extra.terkait_tes !== undefined) req.field('terkait_tes', String(extra.terkait_tes));
+  if (extra.file) req.attach('hasil_tes', extra.file.buffer, extra.file.nama);
+  return req;
+};
+const ambilBiner = (req) => req.buffer(true).parse((res, cb) => { const d = []; res.on('data', (c) => d.push(c)); res.on('end', () => cb(null, Buffer.concat(d))); });
 
 beforeAll(async () => {
   [klien, admin, psikolog, psikolog2, klienLain] = await Promise.all([
@@ -17,97 +32,139 @@ beforeAll(async () => {
 });
 afterAll(() => sequelize.close());
 
-describe('Alur layanan tes psikologi anak (end-to-end)', () => {
-  test('klien melihat layanan & slot jadwal tersedia (publik)', async () => {
-    const layanan = await klien.get(`${BASE}/layanan?kategori=Anak dan Remaja`);
-    ctx.layanan = layanan.body.data.find((l) => l.nama_layanan === 'Tes Psikologi Anak');
-    expect(ctx.layanan).toBeDefined();
-    const me = await psikolog.get(`${BASE}/psikolog/profil`);
-    const slot = await klien.get(`${BASE}/jadwal/tersedia?id_psikolog=${me.body.data.id_psikolog}&tipe_sesi=Online`);
-    expect(slot.body.data.length).toBeGreaterThan(0);
-    [ctx.slot, ctx.slot2] = slot.body.data;
+describe('Alur 1: pesan tes asesmen pihak ketiga', () => {
+  test('klien melihat layanan tes dan konsultasi (publik)', async () => {
+    const tes = await klien.get(`${BASE}/layanan?jenis_layanan=Tes`);
+    expect(tes.body.data.every((l) => l.jenis_layanan === 'Tes')).toBe(true);
+    ctx.tes = tes.body.data.find((l) => l.nama_layanan === 'Tes Psikologi Anak');
+    const kons = await klien.get(`${BASE}/layanan?jenis_layanan=Konsultasi&kategori=Anak dan Remaja`);
+    ctx.konsultasi = kons.body.data.find((l) => l.nama_layanan === 'Konsultasi Hasil Tes Anak');
+    expect(ctx.tes).toBeDefined();
+    expect(ctx.konsultasi).toBeDefined();
+    const profil = await klien.get(`${BASE}/klien/profil`);
+    ctx.anak = profil.body.data.find((p) => p.hubungan_akun === 'Anak');
   });
 
-  test('profil anak diambil dari akun klien', async () => {
-    const res = await klien.get(`${BASE}/klien/profil`);
-    ctx.anak = res.body.data.find((p) => p.hubungan_akun === 'Anak');
-    expect(ctx.anak).toBeDefined();
-  });
-
-  test('booking ditolak bila formulir riwayat anak belum diisi', async () => {
-    const res = await klien.post(`${BASE}/klien/booking`).send({ id_klien: ctx.anak.id_klien, id_layanan: ctx.layanan.id_layanan, id_jadwal: ctx.slot.id_jadwal, tipe_sesi: 'Online', setuju_persetujuan: true });
+  test('pesanan ditolak bila formulir riwayat anak (A dan B) belum lengkap', async () => {
+    const res = await klien.post(`${BASE}/klien/booking`).send({ id_klien: ctx.anak.id_klien, id_layanan: ctx.tes.id_layanan, setuju_persetujuan: true });
     expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/Nama sekolah/);
+    expect(res.body.message).toMatch(/ayah atau ibu/);
   });
 
-  test('klien mengisi data orang tua & formulir riwayat anak', async () => {
+  test('klien mengisi data anak, orang tua, saudara, dan serumah', async () => {
     const base = `${BASE}/klien/profil/${ctx.anak.id_klien}`;
     expect((await klien.post(`${base}/keluarga`).send({ kategori: 'Ayah', status_hubungan: 'Kandung', nama: 'Bapak Contoh', pendidikan: 'S1', pekerjaan: 'Wiraswasta', alamat: 'Sukoharjo' })).status).toBe(201);
-    expect((await klien.post(`${base}/keluarga`).send({ kategori: 'Ibu', status_hubungan: 'Kandung', nama: 'Ibu Contoh', pendidikan: 'S1', pekerjaan: 'Guru' })).status).toBe(201);
-    const res = await klien.put(`${base}/intake-anak`).send({
-      nama_sekolah: 'SD Negeri 1 Kartasura', kelas: '3', berat_badan_kg: 28.5, tinggi_badan_cm: 130,
-      kelahiran: { keguguran_sebelumnya: 'Tidak', anak_diinginkan: 'Ya', proses_kelahiran: 'normal', berat_lahir_kg: 3.2, kualitas_makanan: 'Baik' },
-      perkembangan: { duduk_bulan: '6', berjalan_bulan: '12', kata_pertama_bulan: '11' },
-      pendidikan_sosial: { masuk_sd_umur: '6', pernah_tinggal_kelas: 'Tidak', hubungan_dengan_teman: 'Baik' },
-    });
-    expect(res.status).toBe(200);
-    expect(res.body.data.kelahiran.kualitas_makanan).toBe('Baik');
-    expect(res.body.data.perkembangan.berjalan_bulan).toBe('12');
+    expect((await klien.post(`${base}/keluarga`).send({ kategori: 'Ibu', status_hubungan: 'Kandung', nama: 'Ibu Contoh' })).status).toBe(201);
+    expect((await klien.post(`${base}/keluarga`).send({ kategori: 'Saudara', nama: 'Kakak Contoh', usia: '12', jenis_kelamin: 'Laki-laki' })).status).toBe(201);
+    expect((await klien.post(`${base}/keluarga`).send({ kategori: 'Serumah', nama: 'Nenek Contoh', keterangan: 'Nenek' })).status).toBe(201);
+    expect((await klien.put(`${base}/intake-anak`).send({ nama_sekolah: 'SD Negeri 1 Kartasura', kelas: '3' })).status).toBe(200);
   });
 
-  test('booking berhasil membuat sesi Terdaftar dan tagihan', async () => {
-    const res = await klien.post(`${BASE}/klien/booking`).send({ id_klien: ctx.anak.id_klien, id_layanan: ctx.layanan.id_layanan, id_jadwal: ctx.slot.id_jadwal, tipe_sesi: 'Online', setuju_persetujuan: true });
+  test('pesan tes tanpa jadwal dan psikolog; rekening tidak ditampilkan', async () => {
+    const res = await klien.post(`${BASE}/klien/booking`).send({ id_klien: ctx.anak.id_klien, id_layanan: ctx.tes.id_layanan, setuju_persetujuan: true });
+    expect(res.status).toBe(201);
+    ctx.pesananTes = res.body.data;
+    expect(ctx.pesananTes).toMatchObject({ status_asesmen: 'Terdaftar', waktu: null, tipe_sesi: null, psikolog: null });
+    expect(ctx.pesananTes.pembayaran.status_pembayaran).toBe('Menunggu Pembayaran');
+    expect(Number(ctx.pesananTes.pembayaran.total_bayar)).toBe(Number(ctx.tes.harga));
+    expect(Object.keys(ctx.pesananTes.info_pembayaran)).toEqual(['kontak_whatsapp']);
+    expect(ctx.pesananTes.pemesan.nama_lengkap).toBe('Klien Contoh Satu');
+    expect(ctx.pesananTes.persetujuan_versi).toBe('1.0');
+  });
+
+  test('link tes baru bisa ditandai terkirim setelah Lunas; pesanan selesai tanpa fee', async () => {
+    const url = `${BASE}/admin/sesi/${ctx.pesananTes.id_sesi}/akses-tes`;
+    expect((await admin.patch(url)).status).toBe(409);
+    const list = await admin.get(`${BASE}/admin/pembayaran?status=Menunggu Pembayaran`);
+    const bayar = list.body.data.find((p) => p.id_sesi === ctx.pesananTes.id_sesi);
+    expect((await admin.patch(`${BASE}/admin/pembayaran/${bayar.id_pembayaran}/verifikasi`).send({ status: 'Ditolak' })).status).toBe(400);
+    expect((await admin.patch(`${BASE}/admin/pembayaran/${bayar.id_pembayaran}/verifikasi`).send({ status: 'Lunas' })).status).toBe(200);
+    expect((await admin.get(`${BASE}/admin/dashboard`)).body.data.tes_perlu_link).toBeGreaterThanOrEqual(1);
+    // status Berjalan/Selesai biasa tidak berlaku untuk pesanan tes
+    expect((await admin.patch(`${BASE}/admin/sesi/${ctx.pesananTes.id_sesi}/status`).send({ status: 'Berjalan' })).status).toBe(409);
+    const res = await admin.patch(url);
+    expect(res.status).toBe(200);
+    expect(res.body.data.status_asesmen).toBe('Selesai');
+    expect(res.body.data.akses_tes_dikirim_at).toBeTruthy();
+    expect((await admin.patch(url)).status).toBe(409);
+    const [[fee]] = await sequelize.query('SELECT COUNT(*) AS n FROM rekap_fee WHERE id_sesi = ?', { replacements: [ctx.pesananTes.id_sesi] });
+    expect(Number(fee.n)).toBe(0);
+    const n = await klien.get(`${BASE}/notifikasi`);
+    expect(n.body.data.some((x) => x.judul === `Link tes ${ctx.pesananTes.kode_booking} sudah dikirim`)).toBe(true);
+    expect((await klien.post(`${BASE}/klien/sesi/${ctx.pesananTes.id_sesi}/ulasan`).send({ rating: 5 })).status).toBe(400);
+  });
+});
+
+describe('Alur 2: konsultasi lanjutan dengan hasil tes', () => {
+  test('slot jadwal konsultasi tersedia per jam', async () => {
+    const me = await psikolog.get(`${BASE}/psikolog/profil`);
+    ctx.idPsikolog = me.body.data.id_psikolog;
+    const slot = await klien.get(`${BASE}/jadwal/tersedia?id_psikolog=${ctx.idPsikolog}&tipe_sesi=Online`);
+    expect(slot.body.data.length).toBeGreaterThan(1);
+    [ctx.slot, ctx.slot2] = slot.body.data;
+    expect(ctx.slot.jam_mulai.slice(3)).toBe('00:00');
+  });
+
+  test('konsultasi terkait tes wajib mengunggah hasil tes yang valid', async () => {
+    const tanpaFile = await pesanKonsultasi(klien, { terkait_tes: true });
+    expect(tanpaFile.status).toBe(400);
+    const palsu = await pesanKonsultasi(klien, { terkait_tes: true, file: { buffer: Buffer.from('bukan pdf'), nama: 'hasil.pdf' } });
+    expect(palsu.status).toBe(400);
+    const salahFormat = await pesanKonsultasi(klien, { terkait_tes: true, file: { buffer: Buffer.from('x'), nama: 'hasil.exe' } });
+    expect(salahFormat.status).toBe(400);
+    const besar = await pesanKonsultasi(klien, { terkait_tes: true, file: { buffer: Buffer.concat([PDF, Buffer.alloc(5 * 1024 * 1024)]), nama: 'hasil.pdf' } });
+    expect(besar.status).toBe(413);
+    const [[s]] = await sequelize.query('SELECT status_slot FROM jadwal_psikolog WHERE id_jadwal = ?', { replacements: [ctx.slot.id_jadwal] });
+    expect(s.status_slot).toBe('Tersedia');
+  });
+
+  test('pesan konsultasi dengan hasil tes membuat sesi Terdaftar dan tagihan', async () => {
+    const res = await pesanKonsultasi(klien, { terkait_tes: true, file: { buffer: PDF, nama: 'Hasil Tes Anak.pdf' } });
     expect(res.status).toBe(201);
     ctx.sesi = res.body.data;
-    expect(ctx.sesi.status_asesmen).toBe('Terdaftar');
-    expect(ctx.sesi.pembayaran.status_pembayaran).toBe('Menunggu Pembayaran');
-    expect(Number(ctx.sesi.pembayaran.total_bayar)).toBe(Number(ctx.layanan.harga));
-    expect(ctx.sesi.info_pembayaran).toHaveProperty('kontak_whatsapp');
-    expect(ctx.sesi.persetujuan_versi).toBe('1.0');
-    expect(new Date(ctx.sesi.pembayaran.batas_bayar).getTime()).toBeGreaterThan(Date.now());
+    expect(ctx.sesi).toMatchObject({ status_asesmen: 'Terdaftar', tipe_sesi: 'Online', terkait_tes: true, punya_hasil_tes: true, hasil_tes_nama: 'Hasil Tes Anak.pdf' });
+    expect(ctx.sesi).not.toHaveProperty('hasil_tes_path');
+    expect(Number(ctx.sesi.pembayaran.total_bayar)).toBe(Number(ctx.konsultasi.harga));
   });
 
   test('slot yang sama tidak bisa dipesan dua kali', async () => {
     const res = await klienLain.get(`${BASE}/klien/profil`);
-    const res2 = await klienLain.post(`${BASE}/klien/booking`).send({ id_klien: res.body.data[0].id_klien, id_layanan: 5, id_jadwal: ctx.slot.id_jadwal, tipe_sesi: 'Online', setuju_persetujuan: true });
+    const res2 = await klienLain.post(`${BASE}/klien/booking`).send({ id_klien: res.body.data[0].id_klien, id_layanan: 9, id_jadwal: ctx.slot.id_jadwal, tipe_sesi: 'Online', setuju_persetujuan: true });
     expect([400, 409]).toContain(res2.status);
+  });
+
+  test('hasil tes hanya bisa diunduh klien pemilik, psikolog penangani, dan admin', async () => {
+    const path = (role) => `${BASE}/${role}/sesi/${ctx.sesi.id_sesi}/hasil-tes`;
+    const milik = await ambilBiner(klien.get(path('klien')));
+    expect(milik.status).toBe(200);
+    expect(milik.body.slice(0, 5).toString()).toBe('%PDF-');
+    expect((await klienLain.get(path('klien'))).status).toBe(404);
+    expect((await ambilBiner(psikolog.get(path('psikolog')))).status).toBe(200);
+    expect((await psikolog2.get(path('psikolog'))).status).toBe(404);
+    expect((await ambilBiner(admin.get(path('admin')))).status).toBe(200);
+    expect((await klien.get(path('admin'))).status).toBe(403);
+    expect((await klien.get(`${BASE}/storage/hasil-tes/x.pdf`)).status).toBe(404);
   });
 
   test('klien lain tidak dapat melihat sesi milik orang lain', async () => {
     expect((await klienLain.get(`${BASE}/klien/sesi/${ctx.sesi.id_sesi}`)).status).toBe(404);
   });
 
-  test('tautan sesi belum bisa dikirim sebelum lunas', async () => {
-    const res = await admin.patch(`${BASE}/admin/sesi/${ctx.sesi.id_sesi}/tautan`).send({ tautan_zoom: 'https://zoom.us/j/123456789' });
-    expect(res.status).toBe(409);
-  });
-
-  test('klien konfirmasi sudah transfer, admin memverifikasi Lunas', async () => {
-    const k = await klien.patch(`${BASE}/klien/sesi/${ctx.sesi.id_sesi}/konfirmasi-pembayaran`);
-    expect(k.body.data.pembayaran.status_pembayaran).toBe('Menunggu Verifikasi');
-    const list = await admin.get(`${BASE}/admin/pembayaran?status=Menunggu Verifikasi`);
-    const bayar = list.body.data.find((p) => p.id_sesi === ctx.sesi.id_sesi);
-    expect(bayar).toBeDefined();
-    const ditolakTanpaAlasan = await admin.patch(`${BASE}/admin/pembayaran/${bayar.id_pembayaran}/verifikasi`).send({ status: 'Ditolak' });
-    expect(ditolakTanpaAlasan.status).toBe(400);
-    const v = await admin.patch(`${BASE}/admin/pembayaran/${bayar.id_pembayaran}/verifikasi`).send({ status: 'Lunas' });
+  test('admin menandai Lunas dari Menunggu Pembayaran; psikolog mendapat notifikasi', async () => {
+    const v = await admin.patch(`${BASE}/admin/pembayaran/${ctx.sesi.pembayaran.id_pembayaran}/verifikasi`).send({ status: 'Lunas' });
     expect(v.status).toBe(200);
     expect(v.body.data.status_pembayaran).toBe('Lunas');
-  });
-
-  test('admin menginput tautan Zoom, klien & psikolog mendapat notifikasi', async () => {
-    const res = await admin.patch(`${BASE}/admin/sesi/${ctx.sesi.id_sesi}/tautan`).send({ tautan_zoom: 'https://zoom.us/j/123456789' });
-    expect(res.status).toBe(200);
-    const detail = await klien.get(`${BASE}/klien/sesi/${ctx.sesi.id_sesi}`);
-    expect(detail.body.data.tautan_zoom).toBe('https://zoom.us/j/123456789');
-    const n = await klien.get(`${BASE}/notifikasi`);
-    expect(n.body.data.some((x) => x.tipe === 'Tautan Sesi')).toBe(true);
     const np = await psikolog.get(`${BASE}/notifikasi?belum_dibaca=true`);
-    expect(np.body.meta.belum_dibaca).toBeGreaterThan(0);
+    expect(np.body.data.some((x) => x.judul === `Jadwal sesi baru ${ctx.sesi.kode_booking}`)).toBe(true);
   });
 
-  test('admin memantau status asesmen (monitoring)', async () => {
+  test('admin memantau status (monitoring) dan menyaring jenis layanan', async () => {
     const res = await admin.get(`${BASE}/admin/monitoring?status=Terdaftar`);
     expect(res.body.meta.ringkasan_status.Terdaftar).toBeGreaterThan(0);
+    const tes = await admin.get(`${BASE}/admin/sesi?jenis_layanan=Tes`);
+    expect(tes.body.data.length).toBeGreaterThan(0);
+    expect(tes.body.data.every((x) => x.layanan.jenis_layanan === 'Tes')).toBe(true);
   });
 
   test('psikolog lain tidak dapat mengakses sesi ini', async () => {
@@ -119,6 +176,7 @@ describe('Alur layanan tes psikologi anak (end-to-end)', () => {
     await sequelize.query('UPDATE sesi_asesmen SET tanggal = ?, waktu = ? WHERE id_sesi = ?', { replacements: [toDateString(), new Date().toTimeString().slice(0, 8), ctx.sesi.id_sesi] });
     const detail = await psikolog.get(`${BASE}/psikolog/sesi/${ctx.sesi.id_sesi}`);
     expect(detail.body.data.klien.intakeAnak.nama_sekolah).toBe('SD Negeri 1 Kartasura');
+    expect(detail.body.data.punya_hasil_tes).toBe(true);
     expect((await psikolog.patch(`${BASE}/psikolog/sesi/${ctx.sesi.id_sesi}/status`).send({ status: 'Selesai' })).status).toBe(409);
     expect((await psikolog.patch(`${BASE}/psikolog/sesi/${ctx.sesi.id_sesi}/status`).send({ status: 'Berjalan' })).status).toBe(200);
     const soap = await psikolog.put(`${BASE}/psikolog/sesi/${ctx.sesi.id_sesi}/soap`).send({ subjective: 'Orang tua mengeluhkan konsentrasi anak', intervensi: ['Psikoedukasi', 'Relaksasi'], masalah_utama: 'Konsentrasi' });
@@ -126,7 +184,7 @@ describe('Alur layanan tes psikologi anak (end-to-end)', () => {
     expect((await psikolog.put(`${BASE}/psikolog/sesi/${ctx.sesi.id_sesi}/observasi`).send({ mood: 'Eutimia', afek: 'Luas' })).status).toBe(200);
     const done = await psikolog.patch(`${BASE}/psikolog/sesi/${ctx.sesi.id_sesi}/status`).send({ status: 'Selesai' });
     expect(done.status).toBe(200);
-    expect(done.body.data.total_fee).toBe(200000);
+    expect(done.body.data.total_fee).toBe(250000);
   });
 
   test('psikolog mengisi laporan template, validasi isian wajib', async () => {
@@ -154,7 +212,7 @@ describe('Alur layanan tes psikologi anak (end-to-end)', () => {
 
     const list = await klien.get(`${BASE}/klien/laporan`);
     ctx.laporan = list.body.data.find((l) => l.sesi.id_sesi === ctx.sesi.id_sesi);
-    const file = await klien.get(`${BASE}/laporan/${ctx.laporan.id_laporan}/unduh`).buffer(true).parse((res, cb) => { const d = []; res.on('data', (c) => d.push(c)); res.on('end', () => cb(null, Buffer.concat(d))); });
+    const file = await ambilBiner(klien.get(`${BASE}/laporan/${ctx.laporan.id_laporan}/unduh`));
     expect(file.status).toBe(200);
     if (ctx.format === 'pdf') {
       expect(file.headers['content-type']).toMatch(/pdf/);
@@ -174,11 +232,11 @@ describe('Alur layanan tes psikologi anak (end-to-end)', () => {
     const rekap = await admin.get(`${BASE}/admin/fee`);
     const me = await psikolog.get(`${BASE}/psikolog/profil`);
     const row = rekap.body.data.psikolog.find((p) => p.id_psikolog === me.body.data.id_psikolog);
-    expect(Number(row.belum_dibayar)).toBe(200000);
+    expect(Number(row.belum_dibayar)).toBe(250000);
     const detail = await admin.get(`${BASE}/admin/fee/psikolog/${me.body.data.id_psikolog}?status=Belum Dibayar`);
     const ids = detail.body.data.rows.map((r) => r.id_fee);
     const bayar = await admin.patch(`${BASE}/admin/fee/bayar`).send({ id_fee: ids, catatan: 'Transfer BSI' });
-    expect(bayar.body.data.total).toBe(200000);
+    expect(bayar.body.data.total).toBe(250000);
     const feeSaya = await psikolog.get(`${BASE}/psikolog/fee`);
     expect(Number(feeSaya.body.data.ringkasan.belum_dibayar)).toBe(0);
   });
@@ -186,8 +244,8 @@ describe('Alur layanan tes psikologi anak (end-to-end)', () => {
   test('laporan keuangan bulanan menghitung pemasukan, pengeluaran, dan surplus', async () => {
     await admin.post(`${BASE}/admin/pengeluaran`).send({ tanggal: toDateString(), kategori: 'Listrik', nominal: 30000 });
     const res = await admin.get(`${BASE}/admin/laporan-keuangan`);
-    expect(res.body.data.pemasukan).toBeGreaterThanOrEqual(350000);
-    expect(res.body.data.pengeluaran.fee_psikolog).toBeGreaterThanOrEqual(200000);
+    expect(res.body.data.pemasukan).toBeGreaterThanOrEqual(600000); // tes 350.000 + konsultasi 250.000
+    expect(res.body.data.pengeluaran.fee_psikolog).toBeGreaterThanOrEqual(250000);
     expect(res.body.data.surplus).toBe(res.body.data.pemasukan - res.body.data.pengeluaran.total);
   });
 
@@ -232,13 +290,15 @@ describe('Alur layanan tes psikologi anak (end-to-end)', () => {
     if (pub.body.data.tanggal.length) expect(pub.body.data.tanggal[0]).toHaveProperty('slot_tersedia');
     const adm = await admin.get(`${BASE}/admin/kalender?${q}`);
     expect(adm.body.data.sesi.some((x) => x.id_sesi === ctx.sesi.id_sesi)).toBe(true);
+    expect(adm.body.data.sesi.some((x) => x.id_sesi === ctx.pesananTes.id_sesi)).toBe(false); // pesanan tes tidak berjadwal
     const psi = await psikolog.get(`${BASE}/psikolog/kalender?${q}`);
     expect(psi.body.data.sesi.every((x) => x.psikolog.id_psikolog === ctx.idPsikolog)).toBe(true);
     expect((await psikolog2.get(`${BASE}/psikolog/kalender?${q}`)).body.data.sesi.some((x) => x.id_sesi === ctx.sesi.id_sesi)).toBe(false);
   });
 
   test('klien dapat membatalkan booking yang belum dibayar & slot terbuka kembali', async () => {
-    const b = await klien.post(`${BASE}/klien/booking`).send({ id_klien: ctx.anak.id_klien, id_layanan: ctx.layanan.id_layanan, id_jadwal: ctx.slot2.id_jadwal, tipe_sesi: 'Online', setuju_persetujuan: true });
+    // konsultasi tanpa centang terkait tes tidak memerlukan file
+    const b = await pesanKonsultasi(klien, { id_jadwal: ctx.slot2.id_jadwal, terkait_tes: false });
     expect(b.status).toBe(201);
     const batal = await klien.patch(`${BASE}/klien/sesi/${b.body.data.id_sesi}/batal`).send({ alasan: 'Berhalangan' });
     expect(batal.body.data.status_asesmen).toBe('Batal');

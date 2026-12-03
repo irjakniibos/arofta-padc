@@ -22,6 +22,9 @@ export const PROFIL_PSIKOLOG = [
 export const LAYANAN = (templates = []) => [
   { judul: 'Data layanan', fields: [
     { name: 'nama_layanan', label: 'Nama layanan', required: true, max: 150 },
+    { name: 'jenis_layanan', label: 'Jenis layanan', type: 'select', required: true, options: [
+      { value: 'Konsultasi', label: 'Konsultasi (pilih jadwal dan psikolog)' }, { value: 'Tes', label: 'Tes asesmen (link dan kode token dikirim via WhatsApp)' }],
+      hint: 'Tes tidak memakai jadwal, psikolog, maupun template laporan.' },
     { name: 'kategori', label: 'Kategori', type: 'select', required: true, options: ['Anak dan Remaja', 'Industri', 'Masyarakat Umum'] },
     { name: 'harga', label: 'Harga (Rp)', type: 'number', required: true },
     { name: 'durasi_menit', label: 'Durasi (menit)', type: 'number', min: 15, maxValue: 600 },

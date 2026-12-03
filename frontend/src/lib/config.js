@@ -28,3 +28,9 @@ export const KATEGORI_LAYANAN = [
   { slug: 'industri', nama: 'Industri' },
   { slug: 'masyarakat-umum', nama: 'Masyarakat Umum' },
 ];
+
+/** Slot jadwal psikolog per jam, 08.00 sampai 16.00 WIB (slot terakhir 16.00–17.00). Sama dengan JAM_KERJA backend. */
+export const JAM_SLOT = Array.from({ length: 9 }, (_, i) => `${String(8 + i).padStart(2, '0')}:00`);
+export const jamSelesaiSlot = (mulai) => `${String(Number(String(mulai).slice(0, 2)) + 1).padStart(2, '0')}:00`;
+
+export const JENIS_LAYANAN = Object.freeze({ TES: 'Tes', KONSULTASI: 'Konsultasi' });

@@ -22,6 +22,7 @@ async function buat(idUser, idSesi, { rating, komentar }) {
   });
   if (!sesi) throw AppError.notFound('Sesi tidak ditemukan');
   if (sesi.status_asesmen !== STATUS_SESI.SELESAI) throw AppError.conflict('Ulasan dapat diberikan setelah sesi selesai');
+  if (!sesi.id_psikolog) throw AppError.badRequest('Ulasan diberikan untuk sesi konsultasi dengan psikolog');
   if (await Ulasan.count({ where: { id_sesi: idSesi } })) throw AppError.conflict('Sesi ini sudah diberi ulasan');
   const ulasan = await Ulasan.create({ id_sesi: idSesi, id_klien: sesi.id_klien, id_psikolog: sesi.id_psikolog, rating, komentar: komentar || null });
   const psikolog = await Psikolog.findByPk(sesi.id_psikolog, { attributes: ['id_user'] });

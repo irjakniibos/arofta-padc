@@ -1,6 +1,6 @@
 /**
- * Alur booking: klien memilih layanan + slot -> sesi Terdaftar + tagihan transfer manual,
- * konfirmasi pembayaran via WhatsApp, pembatalan (KF-02, KF-10), dan booking oleh Admin
+ * Alur pesanan: klien memesan layanan Tes atau Konsultasi -> pesanan Terdaftar + tagihan transfer manual,
+ * konfirmasi lewat WhatsApp admin, pembatalan (KF-02, KF-10), dan booking oleh Admin
  * untuk kebutuhan mendesak/walk-in yang langsung Lunas (KF-29).
  */
 const { Op, Transaction } = require('sequelize');
@@ -8,8 +8,9 @@ const {
   sequelize, Klien, Layanan, JadwalPsikolog, Psikolog, User, SesiAsesmen, Pembayaran, LaporanAsesmen, Ulasan,
 } = require('../models');
 const {
-  ROLES, STATUS_SESI, STATUS_BAYAR, STATUS_SLOT, TIPE_SESI, TIPE_NOTIF, SETTING, STATUS_LAPORAN, VERSI_PERSETUJUAN,
+  ROLES, STATUS_SESI, STATUS_BAYAR, STATUS_SLOT, TIPE_SESI, TIPE_NOTIF, SETTING, STATUS_LAPORAN, VERSI_PERSETUJUAN, JENIS_LAYANAN,
 } = require('../config/constants');
+const berkasHasilTes = require('../utils/berkasHasilTes');
 const AppError = require('../utils/AppError');
 const { generateKodeBooking, generateNomorRekam, generateToken } = require('../utils/codes');
 const { combineDateTime, addHours, formatTanggalIndo, formatWaktuIndo, toDateString } = require('../utils/date');
@@ -96,65 +97,92 @@ async function assertTidakBentrok(idKlien, slot, t) {
   if (bentrok) throw AppError.conflict('Profil ini sudah memiliki sesi pada jadwal yang sama');
 }
 
-async function create(idUser, data) {
+/**
+ * Pesanan klien (alur revisi Desember 2026). Setelah pesanan dibuat, klien diarahkan ke WhatsApp admin dengan pesan
+ * berisi detail pesanan; admin membalas info rekening, klien mengirim bukti transfer, admin menandai Lunas di web.
+ * - Tes        : tanpa jadwal & psikolog. Setelah Lunas admin mengirim link + kode token tes via WhatsApp.
+ * - Konsultasi : slot jadwal per jam + psikolog, Online/Offline. Bila terkait hasil tes asesmen, file hasil tes wajib diunggah.
+ */
+async function create(idUser, data, file = null) {
   const klien = await klienService.assertOwner(idUser, data.id_klien);
   const layanan = await Layanan.findOne({ where: { id_layanan: data.id_layanan, is_active: true } });
   if (!layanan) throw AppError.notFound('Layanan tidak ditemukan atau tidak aktif');
-  await klienService.assertIntakeLengkap(klien.id_klien, layanan.jenis_intake);
+  const tes = layanan.jenis_layanan === JENIS_LAYANAN.TES;
+  if (!tes) {
+    if (!data.id_jadwal) throw AppError.badRequest('Jadwal konsultasi wajib dipilih');
+    if (!data.tipe_sesi) throw AppError.badRequest('Pilih sesi Online atau Offline');
+    if (data.terkait_tes && !file) throw AppError.badRequest('Konsultasi terkait hasil tes asesmen wajib melampirkan file hasil tes');
+  }
+  await klienService.assertFormLengkap(klien, layanan.jenis_intake);
   const aturan = await aturanBooking();
+  const berkas = !tes && data.terkait_tes ? await berkasHasilTes.simpan(file) : null;
 
-  const result = await sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (t) => {
-    if (await hitungBelumBayar(idUser, t) >= aturan.maksBelumBayar) {
-      throw AppError.conflict(`Anda masih memiliki ${aturan.maksBelumBayar} booking yang belum dibayar. Selesaikan pembayaran atau batalkan salah satunya sebelum booking baru`);
-    }
-    // Kunci baris slot agar tidak bisa dipesan dua klien bersamaan
-    const slot = await JadwalPsikolog.findByPk(data.id_jadwal, { transaction: t, lock: t.LOCK.UPDATE });
-    if (!slot || slot.status_slot !== STATUS_SLOT.TERSEDIA) throw AppError.conflict('Slot jadwal sudah tidak tersedia, silakan pilih jadwal lain');
-    const mulai = combineDateTime(slot.tanggal, slot.jam_mulai);
-    if (mulai <= addHours(new Date(), aturan.batasBookingJam)) {
-      throw AppError.badRequest(`Booking online paling lambat ${aturan.batasBookingJam} jam sebelum jadwal. Untuk kebutuhan mendesak, hubungi admin melalui WhatsApp`);
-    }
-    assertTipeSlot(slot, data.tipe_sesi);
-    await assertPsikologAktif(slot.id_psikolog, t);
-    await assertTidakBentrok(klien.id_klien, slot, t);
+  let result;
+  try {
+    result = await sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (t) => {
+      if (await hitungBelumBayar(idUser, t) >= aturan.maksBelumBayar) {
+        throw AppError.conflict(`Anda masih memiliki ${aturan.maksBelumBayar} pesanan yang belum dibayar. Selesaikan pembayaran atau batalkan salah satunya sebelum memesan lagi`);
+      }
+      const now = new Date();
+      let slot = null;
+      let batas;
+      if (tes) {
+        batas = addHours(now, aturan.batasBayarJam);
+      } else {
+        // Kunci baris slot agar tidak bisa dipesan dua klien bersamaan
+        slot = await JadwalPsikolog.findByPk(data.id_jadwal, { transaction: t, lock: t.LOCK.UPDATE });
+        if (!slot || slot.status_slot !== STATUS_SLOT.TERSEDIA) throw AppError.conflict('Slot jadwal sudah tidak tersedia, silakan pilih jadwal lain');
+        const mulai = combineDateTime(slot.tanggal, slot.jam_mulai);
+        if (mulai <= addHours(now, aturan.batasBookingJam)) {
+          throw AppError.badRequest(`Pemesanan online paling lambat ${aturan.batasBookingJam} jam sebelum jadwal. Untuk kebutuhan mendesak, hubungi admin melalui WhatsApp`);
+        }
+        assertTipeSlot(slot, data.tipe_sesi);
+        await assertPsikologAktif(slot.id_psikolog, t);
+        await assertTidakBentrok(klien.id_klien, slot, t);
+        batas = hitungBatasBayar(mulai, aturan, now);
+      }
 
-    const kode = await generateKodeUnik(t);
-    const sesi = await SesiAsesmen.create({
-      kode_booking: kode,
-      id_klien: klien.id_klien,
-      id_psikolog: slot.id_psikolog,
-      id_layanan: layanan.id_layanan,
-      id_jadwal: slot.id_jadwal,
-      tanggal: slot.tanggal,
-      waktu: slot.jam_mulai,
-      tipe_sesi: data.tipe_sesi,
-      catatan_klien: data.catatan_klien || null,
-      persetujuan_at: new Date(),
-      persetujuan_versi: VERSI_PERSETUJUAN.INFORMED_CONSENT,
-    }, { transaction: t });
-    await slot.update({ status_slot: STATUS_SLOT.DIPESAN }, { transaction: t });
+      const kode = await generateKodeUnik(t);
+      const sesi = await SesiAsesmen.create({
+        kode_booking: kode,
+        id_klien: klien.id_klien,
+        id_psikolog: slot ? slot.id_psikolog : null,
+        id_layanan: layanan.id_layanan,
+        id_jadwal: slot ? slot.id_jadwal : null,
+        tanggal: slot ? slot.tanggal : toDateString(now),
+        waktu: slot ? slot.jam_mulai : null,
+        tipe_sesi: slot ? data.tipe_sesi : null,
+        catatan_klien: data.catatan_klien || null,
+        terkait_tes: Boolean(berkas),
+        ...(berkas || {}),
+        persetujuan_at: now,
+        persetujuan_versi: VERSI_PERSETUJUAN.INFORMED_CONSENT,
+      }, { transaction: t });
+      if (slot) await slot.update({ status_slot: STATUS_SLOT.DIPESAN }, { transaction: t });
 
-    const batas = hitungBatasBayar(mulai, aturan);
-    const bayar = await Pembayaran.create({
-      id_sesi: sesi.id_sesi, total_bayar: layanan.harga, harga_layanan: layanan.harga, batas_bayar: batas,
-    }, { transaction: t });
+      const bayar = await Pembayaran.create({
+        id_sesi: sesi.id_sesi, total_bayar: layanan.harga, harga_layanan: layanan.harga, batas_bayar: batas,
+      }, { transaction: t });
 
-    const info = await infoPembayaran();
-    await notif.kirim({
-      idUser, idSesi: sesi.id_sesi, tipe: TIPE_NOTIF.PEMBAYARAN, transaction: t,
-      judul: `Booking ${kode} berhasil, selesaikan pembayaran`,
-      pesan: `Layanan: ${layanan.nama_layanan}\nJadwal: ${formatTanggalIndo(slot.tanggal)} pukul ${jam(slot.jam_mulai)} WIB (${data.tipe_sesi})\n`
-        + `Total: ${rupiah(layanan.harga)}\nBatas pembayaran: ${formatWaktuIndo(batas)}\n`
-        + `Transfer ke ${info.bank_nama} ${info.bank_no_rekening} a.n. ${info.bank_atas_nama}, `
-        + 'lalu tekan tombol "Konfirmasi via WhatsApp" di halaman pembayaran dan kirim foto bukti transfer.',
+      const jadwal = slot ? `\nJadwal: ${formatTanggalIndo(slot.tanggal)} pukul ${jam(slot.jam_mulai)} WIB (${data.tipe_sesi})` : '';
+      await notif.kirim({
+        idUser, idSesi: sesi.id_sesi, tipe: TIPE_NOTIF.PEMBAYARAN, transaction: t,
+        judul: `Pesanan ${kode} diterima`,
+        pesan: `Layanan: ${layanan.nama_layanan}${jadwal}\nTotal: ${rupiah(layanan.harga)}\nBatas pembayaran: ${formatWaktuIndo(batas)}\n`
+          + 'Admin AROFTA PADC akan membalas pesan WhatsApp Anda dengan informasi rekening. Kirim bukti transfer di WhatsApp yang sama.',
+      });
+      await notif.kirimKeAdmin({
+        idSesi: sesi.id_sesi, tipe: TIPE_NOTIF.JADWAL, transaction: t,
+        judul: `Pesanan baru ${kode}`,
+        pesan: `${klien.nama_lengkap} memesan ${layanan.nama_layanan}${slot ? ` pada ${formatTanggalIndo(slot.tanggal)} ${jam(slot.jam_mulai)}` : ''}. `
+          + 'Balas pesan WhatsApp klien dengan informasi rekening, lalu tandai Lunas setelah bukti transfer diterima.',
+      });
+      return { sesi, bayar };
     });
-    await notif.kirimKeAdmin({
-      idSesi: sesi.id_sesi, tipe: TIPE_NOTIF.JADWAL, transaction: t,
-      judul: `Booking baru ${kode}`,
-      pesan: `${klien.nama_lengkap} memesan ${layanan.nama_layanan} pada ${formatTanggalIndo(slot.tanggal)} ${jam(slot.jam_mulai)}.`,
-    });
-    return { sesi, bayar };
-  });
+  } catch (e) {
+    if (berkas) await berkasHasilTes.hapus(berkas.hasil_tes_path);
+    throw e;
+  }
 
   return detailMilik(idUser, result.sesi.id_sesi);
 }
@@ -198,8 +226,8 @@ async function siapkanSlotAdmin(data, t) {
     return slot;
   }
   const mulai = jadwalService.norm(data.jam_mulai);
-  const selesai = jadwalService.norm(data.jam_selesai);
-  jadwalService.assertJam(mulai, selesai);
+  const selesai = jadwalService.jamSelesai(mulai);
+  jadwalService.assertJam(mulai, data.jam_selesai);
   if (combineDateTime(data.tanggal, selesai) <= now) throw AppError.badRequest('Jam sesi sudah berakhir');
   await assertPsikologAktif(data.id_psikolog, t);
   await jadwalService.assertNoOverlap(data.id_psikolog, data.tanggal, mulai, selesai);
@@ -216,6 +244,7 @@ async function siapkanSlotAdmin(data, t) {
 async function createOlehAdmin(adminUser, data) {
   const layanan = await Layanan.findOne({ where: { id_layanan: data.id_layanan, is_active: true } });
   if (!layanan) throw AppError.notFound('Layanan tidak ditemukan atau tidak aktif');
+  if (layanan.jenis_layanan === JENIS_LAYANAN.TES) throw AppError.badRequest('Booking oleh admin hanya untuk layanan konsultasi');
   const total = data.total_bayar === undefined || data.total_bayar === null ? Number(layanan.harga) : Number(data.total_bayar);
   const nominalBerubah = total !== Number(layanan.harga);
   if (nominalBerubah && !data.alasan_ubah_nominal) throw AppError.badRequest('Alasan perubahan nominal wajib diisi');
@@ -282,7 +311,7 @@ async function createOlehAdmin(adminUser, data) {
 
 const SESI_INCLUDE = [
   { model: Klien, as: 'klien', attributes: ['id_klien', 'nama_lengkap', 'nomor_rekam_psikologi', 'id_user'] },
-  { model: Layanan, as: 'layanan', attributes: ['id_layanan', 'nama_layanan', 'kategori', 'durasi_menit'] },
+  { model: Layanan, as: 'layanan', attributes: ['id_layanan', 'nama_layanan', 'kategori', 'jenis_layanan', 'durasi_menit'] },
   { model: Psikolog, as: 'psikolog', attributes: ['id_psikolog', 'nama_lengkap', 'spesialisasi'] },
   { model: Pembayaran, as: 'pembayaran', attributes: { exclude: ['diverifikasi_oleh'] } },
   { model: LaporanAsesmen, as: 'laporan', attributes: ['id_laporan', 'status_laporan', 'tanggal_final'] },
@@ -294,18 +323,29 @@ async function listMilik(idUser, query) {
   const where = {};
   if (query.status) where.status_asesmen = query.status;
   if (query.id_klien) where.id_klien = query.id_klien;
-  if (query.waktu === 'mendatang') where.tanggal = { [Op.gte]: toDateString() };
-  if (query.waktu === 'lampau') where.tanggal = { [Op.lt]: toDateString() };
+  // Pesanan tes yang masih berjalan (tanpa jadwal) tetap tampil di daftar mendatang
+  const tesAktif = { id_psikolog: null, status_asesmen: STATUS_SESI.TERDAFTAR };
+  if (query.waktu === 'mendatang') where[Op.or] = [{ tanggal: { [Op.gte]: toDateString() } }, tesAktif];
+  if (query.waktu === 'lampau') {
+    where.tanggal = { [Op.lt]: toDateString() };
+    where[Op.not] = tesAktif;
+  }
   const { rows, count } = await SesiAsesmen.findAndCountAll({
     where,
-    attributes: ['id_sesi', 'kode_booking', 'tanggal', 'waktu', 'tipe_sesi', 'status_asesmen', 'created_at'],
+    attributes: ['id_sesi', 'kode_booking', 'tanggal', 'waktu', 'tipe_sesi', 'status_asesmen', 'terkait_tes', 'akses_tes_dikirim_at', 'created_at'],
     include: SESI_INCLUDE.map((inc) => (inc.as === 'klien' ? { ...inc, where: { id_user: idUser } } : inc)),
-    order: [['tanggal', 'DESC'], ['waktu', 'DESC']],
+    order: [['tanggal', 'DESC'], ['waktu', 'DESC'], ['id_sesi', 'DESC']],
     limit: pg.limit,
     offset: pg.offset,
     distinct: true,
   });
-  return { rows, meta: buildMeta(pg, count) };
+  // Nama pemesan dan nomor WhatsApp admin untuk tombol "Kirim ulang ke WhatsApp admin"
+  const [pemesan, info] = await Promise.all([
+    Klien.findOne({ where: { id_user: idUser, hubungan_akun: 'Diri Sendiri' }, attributes: ['nama_lengkap'] }),
+    infoPembayaran(),
+  ]);
+  const data = rows.map((r) => ({ ...r.toJSON(), pemesan: pemesan ? pemesan.toJSON() : null, info_pembayaran: { kontak_whatsapp: info.kontak_whatsapp } }));
+  return { rows: data, meta: buildMeta(pg, count) };
 }
 
 async function findMilik(idUser, idSesi, t) {
@@ -319,35 +359,33 @@ async function findMilik(idUser, idSesi, t) {
   return sesi;
 }
 
+/** Kolom berkas hasil tes tidak dikirim ke frontend; cukup penanda ada/tidaknya dan nama file asli. */
+function rapikanHasilTes(data) {
+  const out = { ...data, punya_hasil_tes: Boolean(data.hasil_tes_path) };
+  delete out.hasil_tes_path;
+  delete out.hasil_tes_mime;
+  return out;
+}
+
 async function detailMilik(idUser, idSesi) {
   await findMilik(idUser, idSesi);
   const sesi = await SesiAsesmen.findByPk(idSesi, {
-    attributes: { exclude: ['reminder_terkirim', 'id_jadwal'] },
+    attributes: { exclude: ['reminder_terkirim', 'id_jadwal', 'tautan_zoom', 'lokasi_ruangan'] },
     include: SESI_INCLUDE,
   });
-  const data = sesi.toJSON();
-  const lunas = data.pembayaran && data.pembayaran.status_pembayaran === STATUS_BAYAR.LUNAS;
-  if (!lunas) data.tautan_zoom = null; // tautan hanya untuk sesi yang sudah lunas
+  const data = rapikanHasilTes(sesi.toJSON());
   if (data.laporan && data.laporan.status_laporan !== STATUS_LAPORAN.FINAL) data.laporan = { status_laporan: 'Diproses' };
-  data.info_pembayaran = await infoPembayaran();
+  // Nama pemesan (pemilik akun) untuk pesan WhatsApp ke admin; bisa berbeda dengan yang diperiksa (profil anak)
+  const pemesan = await Klien.findOne({ where: { id_user: idUser, hubungan_akun: 'Diri Sendiri' }, attributes: ['nama_lengkap', 'no_hp'] });
+  data.pemesan = pemesan ? pemesan.toJSON() : null;
+  data.info_pembayaran = { kontak_whatsapp: (await infoPembayaran()).kontak_whatsapp };
   return data;
 }
 
-async function konfirmasiBayar(idUser, idSesi) {
+/** Berkas hasil tes untuk diunduh pemilik akun (endpoint berotorisasi). */
+async function hasilTesMilik(idUser, idSesi) {
   const sesi = await findMilik(idUser, idSesi);
-  const bayar = await Pembayaran.findOne({ where: { id_sesi: sesi.id_sesi } });
-  if (sesi.status_asesmen === STATUS_SESI.BATAL) throw AppError.conflict('Sesi sudah dibatalkan');
-  if (![STATUS_BAYAR.MENUNGGU_PEMBAYARAN, STATUS_BAYAR.DITOLAK].includes(bayar.status_pembayaran)) {
-    throw AppError.conflict(`Status pembayaran saat ini: ${bayar.status_pembayaran}`);
-  }
-  await bayar.update({ status_pembayaran: STATUS_BAYAR.MENUNGGU_VERIFIKASI, tanggal_konfirmasi: new Date() });
-  await notif.kirimKeAdmin({
-    idSesi: sesi.id_sesi, tipe: TIPE_NOTIF.PEMBAYARAN, email: true,
-    judul: `Konfirmasi transfer ${sesi.kode_booking}`,
-    pesan: `${sesi.klien.nama_lengkap} mengonfirmasi transfer ${rupiah(bayar.total_bayar)} melalui WhatsApp. `
-      + 'Cek foto bukti di WhatsApp dan mutasi rekening, lalu verifikasi di menu Verifikasi Pembayaran.',
-  });
-  return detailMilik(idUser, idSesi);
+  return { path: await berkasHasilTes.lokasi(sesi.hasil_tes_path), nama: sesi.hasil_tes_nama, mime: sesi.hasil_tes_mime };
 }
 
 async function batalOlehKlien(idUser, idSesi, alasan) {
@@ -361,8 +399,10 @@ async function batalOlehKlien(idUser, idSesi, alasan) {
     await batalkan(sesi, alasan || 'Dibatalkan oleh klien', t);
     await notif.kirimKeAdmin({
       idSesi: sesi.id_sesi, tipe: TIPE_NOTIF.JADWAL, transaction: t,
-      judul: `Booking ${sesi.kode_booking} dibatalkan klien`,
-      pesan: `${sesi.klien.nama_lengkap} membatalkan booking jadwal ${formatTanggalIndo(sesi.tanggal)} pukul ${jam(sesi.waktu)}. Alasan: ${alasan || '-'}. Slot jadwal dibuka kembali.`,
+      judul: `Pesanan ${sesi.kode_booking} dibatalkan klien`,
+      pesan: sesi.waktu
+        ? `${sesi.klien.nama_lengkap} membatalkan pesanan jadwal ${formatTanggalIndo(sesi.tanggal)} pukul ${jam(sesi.waktu)}. Alasan: ${alasan || '-'}. Slot jadwal dibuka kembali.`
+        : `${sesi.klien.nama_lengkap} membatalkan pesanan tes. Alasan: ${alasan || '-'}.`,
     });
   });
   return detailMilik(idUser, idSesi);
@@ -384,6 +424,6 @@ async function batalkan(sesi, alasan, t) {
 }
 
 module.exports = {
-  create, createOlehAdmin, listMilik, detailMilik, konfirmasiBayar, batalOlehKlien, batalkan, infoPembayaran,
-  aturanBooking, hitungBatasBayar, rupiah,
+  create, createOlehAdmin, listMilik, detailMilik, hasilTesMilik, batalOlehKlien, batalkan, infoPembayaran,
+  aturanBooking, hitungBatasBayar, rupiah, rapikanHasilTes,
 };

@@ -3,11 +3,12 @@
 /**
  * Detail sesi untuk psikolog (mode="psikolog") dan admin (mode="admin").
  * Psikolog: data klien, catatan klinis, laporan, ubah status.
- * Admin: + tautan Zoom/lokasi, jadwal ulang/ganti psikolog, pembatalan, buka kembali laporan.
+ * Admin: + jadwal ulang/ganti psikolog, pembatalan, buka kembali laporan, dan penanda link tes terkirim (pesanan Tes).
+ * Tautan Zoom / lokasi sesi dikirim admin melalui WhatsApp, tidak disimpan di web.
  */
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Download, Video, MapPin, Lock } from 'lucide-react';
+import { Download, FileText } from 'lucide-react';
 import PageHeader from '@/components/layout/PageHeader';
 import Panel from '@/components/dashboard/Panel';
 import Badge from '@/components/ui/Badge';
@@ -25,48 +26,6 @@ import CatatanKlinis from './CatatanKlinis';
 import LaporanForm from './LaporanForm';
 import { api } from '@/lib/api';
 import { jam, tanggal, rupiah, isoLokal } from '@/lib/format';
-
-function TautanForm({ sesi, onDone }) {
-  const toast = useToast();
-  const online = sesi.tipe_sesi === 'Online';
-  const [v, setV] = useState(online ? sesi.tautan_zoom || '' : sesi.lokasi_ruangan || '');
-  const [saving, setSaving] = useState(false);
-
-  const kirim = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      await api.patch(
-        `/admin/sesi/${sesi.id_sesi}/tautan`,
-        online ? { tautan_zoom: v.trim() } : { lokasi_ruangan: v.trim() }
-      );
-      toast('Terkirim ke klien dan psikolog');
-      onDone();
-    } catch (err) {
-      toast(err.message, 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <form onSubmit={kirim} className="space-y-3 px-5 py-4">
-      <Input
-        label={online ? 'Tautan Zoom / Google Meet' : 'Lokasi ruangan'}
-        required
-        type={online ? 'url' : 'text'}
-        maxLength={online ? 512 : 255}
-        placeholder={online ? 'https://zoom.us/j/...' : 'Ruang konseling 1, lantai 1'}
-        value={v}
-        onChange={(e) => setV(e.target.value)}
-        hint={online ? 'Harus diawali https://' : undefined}
-      />
-      <Button type="submit" size="sm" loading={saving}>
-        {(online ? sesi.tautan_zoom : sesi.lokasi_ruangan) ? 'Perbarui & kirim ulang' : 'Simpan & kirim'}
-      </Button>
-    </form>
-  );
-}
 
 function JadwalUlang({ sesi, open, onClose, onDone }) {
   const toast = useToast();
@@ -175,10 +134,12 @@ export default function SesiDetail({ id, mode, tabAwal }) {
   const bayar = sesi.pembayaran?.status_pembayaran;
   const lunas = bayar === 'Lunas';
   const aktif = ['Terdaftar', 'Berjalan'].includes(sesi.status_asesmen);
-  const sesiSudahDimulai = sesi.status_asesmen !== 'Terdaftar'; // Memeriksa apakah psikolog sudah menekan tombol "Mulai Sesi"
-  const jenisIntake = sesi.layanan?.jenis_intake;
-  const intakeKurang = aktif && ((jenisIntake === 'Dewasa' && !sesi.klien.intakeDewasa?.pernyataan_benar) || (jenisIntake === 'Anak' && !sesi.klien.intakeAnak));
-  const namaFormulir = jenisIntake === 'Anak' ? 'Formulir Informasi Riwayat Anak' : 'Formulir Identitas Klien';
+  const tes = sesi.layanan?.jenis_layanan === 'Tes';
+  const isAnak = sesi.klien.hubungan_akun === 'Anak' || sesi.layanan?.jenis_intake === 'Anak';
+  const adaOrtu = sesi.klien.keluarga?.some((k) => ['Ayah', 'Ibu'].includes(k.kategori));
+  const intakeKurang = aktif && ((isAnak && !sesi.klien.intakeAnak) || !adaOrtu);
+  const namaFormulir = isAnak ? 'Formulir Informasi Riwayat Anak' : 'Formulir Identitas Klien';
+  const hasilTesUrl = api.fileUrl(`/${mode}/sesi/${sesi.id_sesi}/hasil-tes`);
 
   /** Ubah status lalu muat ulang halaman dengan indikator, banner langkah berikutnya, dan pindah ke tab yang relevan. */
   const ubahStatus = async (status) => {
@@ -203,11 +164,14 @@ export default function SesiDetail({ id, mode, tabAwal }) {
   return (
     <>
       <Link href={`/${mode}/sesi`} className="text-sm text-ink-soft hover:text-ink">{isAdmin ? 'Sesi & monitoring' : 'Sesi klien'}</Link>
-      <PageHeader title={`${sesi.klien.nama_lengkap}`} description={`${sesi.layanan?.nama_layanan}, kode ${sesi.kode_booking}`}
+      <PageHeader title={`${sesi.klien.nama_lengkap}`} description={`${tes ? 'Pesanan tes' : 'Konsultasi'}: ${sesi.layanan?.nama_layanan}, kode ${sesi.kode_booking}`}
         action={(
           <div className="flex flex-wrap gap-2">
-            {sesi.status_asesmen === 'Terdaftar' && <Button disabled={!lunas} title={!lunas ? 'Menunggu pembayaran lunas' : undefined} onClick={() => setDialog('mulai')}>Mulai sesi</Button>}
-            {sesi.status_asesmen === 'Berjalan' && <Button onClick={() => setDialog('selesai')}>Tandai sesi selesai</Button>}
+            {tes && isAdmin && sesi.status_asesmen === 'Terdaftar' && (
+              <Button disabled={!lunas} title={!lunas ? 'Tandai pembayaran Lunas terlebih dahulu' : undefined} onClick={() => setDialog('akses')}>Link dan token sudah dikirim</Button>
+            )}
+            {!tes && sesi.status_asesmen === 'Terdaftar' && <Button disabled={!lunas} title={!lunas ? 'Menunggu pembayaran lunas' : undefined} onClick={() => setDialog('mulai')}>Mulai sesi</Button>}
+            {!tes && sesi.status_asesmen === 'Berjalan' && <Button onClick={() => setDialog('selesai')}>Tandai sesi selesai</Button>}
           </div>
         )} />
 
@@ -227,8 +191,9 @@ export default function SesiDetail({ id, mode, tabAwal }) {
       <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0 rounded-panel border border-line bg-white p-5">
           <Tabs className="mb-5" value={tab} onChange={setTab} tabs={[
-            { value: 'klien', label: 'Data klien' }, { value: 'klinis', label: 'Catatan klinis' },
-            { value: 'laporan', label: 'Laporan hasil' }, { value: 'riwayat', label: 'Riwayat sesi', count: sesi.riwayat_sesi_klien?.length },
+            { value: 'klien', label: 'Data klien' },
+            ...(!tes ? [{ value: 'klinis', label: 'Catatan klinis' }, { value: 'laporan', label: 'Laporan hasil' }] : []),
+            { value: 'riwayat', label: 'Riwayat', count: sesi.riwayat_sesi_klien?.length },
           ]} />
           {tab === 'klien' && <DataKlien klien={sesi.klien} />}
           {tab === 'klinis' && <CatatanKlinis sesi={sesi} editable={!isAdmin} onSaved={load} />}
@@ -250,7 +215,7 @@ export default function SesiDetail({ id, mode, tabAwal }) {
             <ul className="divide-y divide-line">
               {sesi.riwayat_sesi_klien.map((r) => (
                 <li key={r.id_sesi} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                  <span><span className="font-medium">{tanggal(r.tanggal)}</span> <span className="text-ink-soft">{r.layanan?.nama_layanan}, {r.psikolog?.nama_lengkap}</span></span>
+                  <span><span className="font-medium">{tanggal(r.tanggal)}</span> <span className="text-ink-soft">{[r.layanan?.nama_layanan, r.psikolog?.nama_lengkap].filter(Boolean).join(', ')}</span></span>
                   <span className="flex items-center gap-2">{r.id_sesi === sesi.id_sesi && <span className="text-[12px] text-ink-faint">sesi ini</span>}<Badge status={r.status_asesmen} /></span>
                 </li>
               ))}
@@ -259,47 +224,31 @@ export default function SesiDetail({ id, mode, tabAwal }) {
         </div>
 
         <aside className="space-y-6">
-          <Panel title="Sesi" action={<Badge status={sesi.status_asesmen} />}>
+          <Panel title={tes ? 'Pesanan tes' : 'Sesi'} action={<Badge status={sesi.status_asesmen} />}>
             <dl className="divide-y divide-line text-sm">
-              <div className="px-5 py-3"><dt className="text-ink-faint">Jadwal</dt><dd className="font-medium">{tanggal(sesi.tanggal, { hari: true })}, {jam(sesi.waktu)} WIB</dd></div>
-              {isAdmin && <div className="px-5 py-3"><dt className="text-ink-faint">Psikolog</dt><dd className="font-medium">{sesi.psikolog?.nama_lengkap}</dd></div>}
-              <div className="px-5 py-3">
-                <dt className="text-ink-faint">Pelaksanaan</dt>
-                <dd className="mt-1.5">
-                  {sesi.tipe_sesi === 'Online' ? (
-                    sesi.tautan_zoom ? (
-                      sesiSudahDimulai ? (
-                        <a
-                          href={sesi.tautan_zoom}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex w-full items-center justify-center gap-2 rounded-control bg-violet-deep px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-violet-700"
-                        >
-                          <Video className="h-4 w-4" />
-                          Buka Tautan Zoom
-                        </a>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled
-                          className="inline-flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-control border border-line bg-mist px-4 py-2.5 text-sm font-medium text-ink-soft opacity-70"
-                          title="Tautan Zoom akan aktif setelah psikolog menekan tombol Mulai Sesi"
-                        >
-                          <Lock className="h-4 w-4 text-ink-faint" />
-                          Tautan Zoom (Belum Dimulai)
-                        </button>
-                      )
-                    ) : (
-                      <span className="text-sm text-ink-faint">Daring, tautan belum diisi</span>
-                    )
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 font-medium">
-                      <MapPin className="h-4 w-4 text-violet shrink-0" />
-                      {sesi.lokasi_ruangan || 'Tatap muka, ruangan belum diatur'}
-                    </span>
-                  )}
-                </dd>
-              </div>
+              {tes ? (
+                <>
+                  <div className="px-5 py-3"><dt className="text-ink-faint">Tanggal pesan</dt><dd className="font-medium">{tanggal(sesi.tanggal, { hari: true })}</dd></div>
+                  <div className="px-5 py-3"><dt className="text-ink-faint">Link dan kode token</dt>
+                    <dd className="font-medium">{sesi.akses_tes_dikirim_at ? `Dikirim ${new Date(sesi.akses_tes_dikirim_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Belum dikirim'}</dd>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="px-5 py-3"><dt className="text-ink-faint">Jadwal</dt><dd className="font-medium">{tanggal(sesi.tanggal, { hari: true })}, {jam(sesi.waktu)} WIB</dd></div>
+                  {isAdmin && <div className="px-5 py-3"><dt className="text-ink-faint">Psikolog</dt><dd className="font-medium">{sesi.psikolog?.nama_lengkap}</dd></div>}
+                  <div className="px-5 py-3"><dt className="text-ink-faint">Pelaksanaan</dt>
+                    <dd className="font-medium">{sesi.tipe_sesi === 'Online' ? 'Online, tautan Zoom dikirim admin lewat WhatsApp' : 'Offline, lokasi dikirim admin lewat WhatsApp'}</dd>
+                  </div>
+                  <div className="px-5 py-3"><dt className="text-ink-faint">Hasil tes asesmen</dt>
+                    <dd>{sesi.punya_hasil_tes ? (
+                      <a href={hasilTesUrl} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 font-semibold text-violet-deep hover:underline">
+                        <FileText className="h-4 w-4" />{sesi.hasil_tes_nama || 'Unduh hasil tes'}
+                      </a>
+                    ) : 'Tidak terkait tes'}</dd>
+                  </div>
+                </>
+              )}
               <div className="px-5 py-3"><dt className="text-ink-faint">Pembayaran</dt>
                 <dd className="flex flex-wrap items-center gap-2"><Badge status={bayar} /><span className="tabular text-ink-soft">{rupiah(sesi.pembayaran?.total_bayar)}{lunas && sesi.pembayaran?.metode_bayar ? `, ${sesi.pembayaran.metode_bayar}` : ''}</span></dd>
                 {isAdmin && sesi.pembayaran?.alasan_ubah_nominal && <dd className="mt-1 text-[13px] text-ink-faint">Nominal diubah dari {rupiah(sesi.pembayaran.harga_layanan)}: {sesi.pembayaran.alasan_ubah_nominal}</dd>}
@@ -311,29 +260,37 @@ export default function SesiDetail({ id, mode, tabAwal }) {
           </Panel>
 
           {isAdmin && aktif && (
-            <Panel title={sesi.tipe_sesi === 'Online' ? 'Tautan sesi daring' : 'Lokasi sesi'}>
-              {lunas ? <TautanForm sesi={sesi} onDone={load} /> : <p className="px-5 py-4 text-sm text-ink-soft">Dapat diisi setelah pembayaran lunas. {bayar === 'Menunggu Verifikasi' && <Link href="/admin/pembayaran" className="font-semibold text-violet-deep underline">Verifikasi pembayaran</Link>}</p>}
-            </Panel>
+            <Alert type="info" title="Langkah admin">
+              {!lunas
+                ? <>Balas WhatsApp klien dengan informasi rekening. Setelah bukti transfer diterima, tandai Lunas di menu <Link href="/admin/pembayaran" className="font-semibold underline">Pembayaran</Link>.</>
+                : tes
+                  ? 'Kirim link dan kode token tes ke klien melalui WhatsApp, lalu tekan tombol "Link dan token sudah dikirim".'
+                  : `Kirim ${sesi.tipe_sesi === 'Online' ? 'tautan Zoom' : 'lokasi sesi'} ke klien melalui WhatsApp sebelum jadwal.`}
+            </Alert>
           )}
           {isAdmin && sesi.status_asesmen === 'Terdaftar' && (
             <div className="flex flex-col gap-2">
-              <Button variant="secondary" onClick={() => setDialog('ulang')}>Jadwal ulang / ganti psikolog</Button>
-              <Button variant="ghost-danger" onClick={() => setDialog('batal')}>Batalkan sesi</Button>
+              {!tes && <Button variant="secondary" onClick={() => setDialog('ulang')}>Jadwal ulang / ganti psikolog</Button>}
+              <Button variant="ghost-danger" onClick={() => setDialog('batal')}>{tes ? 'Batalkan pesanan' : 'Batalkan sesi'}</Button>
             </div>
           )}
           {!isAdmin && !lunas && sesi.status_asesmen === 'Terdaftar' && <Alert type="info">Sesi dapat dimulai setelah pembayaran klien diverifikasi admin.</Alert>}
         </aside>
       </div>
 
+      <ConfirmDialog open={dialog === 'akses'} onClose={() => setDialog(null)} title="Link dan token sudah dikirim?" confirmLabel="Ya, sudah dikirim"
+        onConfirm={async () => { try { await api.patch(`/admin/sesi/${id}/akses-tes`); toast('Pesanan tes selesai, klien diberi tahu'); load(); } catch (e) { toast(e.message, 'error'); } setDialog(null); }}>
+        Pastikan link dan kode token tes sudah Anda kirim ke klien melalui WhatsApp. Pesanan tes akan berstatus Selesai.
+      </ConfirmDialog>
       <ConfirmDialog open={dialog === 'mulai'} onClose={() => setDialog(null)} title="Mulai sesi?" confirmLabel="Mulai sesi" onConfirm={() => ubahStatus('Berjalan')}>
         Status sesi berubah menjadi Berjalan. Sesi dapat dimulai paling cepat 1 jam sebelum jadwal.
       </ConfirmDialog>
       <ConfirmDialog open={dialog === 'selesai'} onClose={() => setDialog(null)} title="Tandai sesi selesai?" confirmLabel="Tandai selesai" onConfirm={() => ubahStatus('Selesai')}>
         Fee psikolog untuk sesi ini akan tercatat otomatis. Setelah itu laporan hasil dapat difinalisasi.
       </ConfirmDialog>
-      <ConfirmDialog open={dialog === 'batal'} onClose={() => setDialog(null)} title="Batalkan sesi?" variant="danger" confirmLabel="Batalkan sesi" withReason reasonLabel="Alasan pembatalan (dikirim ke klien)"
+      <ConfirmDialog open={dialog === 'batal'} onClose={() => setDialog(null)} title={tes ? 'Batalkan pesanan?' : 'Batalkan sesi?'} variant="danger" confirmLabel={tes ? 'Batalkan pesanan' : 'Batalkan sesi'} withReason reasonLabel="Alasan pembatalan (dikirim ke klien)"
         onConfirm={async (alasan) => { try { await api.patch(`/admin/sesi/${id}/batal`, { alasan }); toast('Sesi dibatalkan'); load(); } catch (e) { toast(e.message, 'error'); } setDialog(null); }}>
-        Slot jadwal dibuka kembali. Jika klien sudah membayar, lakukan pengembalian dana secara manual.
+        {tes ? '' : 'Slot jadwal dibuka kembali. '}Jika klien sudah membayar, lakukan pengembalian dana secara manual.
       </ConfirmDialog>
       <ConfirmDialog open={dialog === 'buka'} onClose={() => setDialog(null)} title="Buka kembali laporan?" confirmLabel="Buka kembali"
         onConfirm={async () => { try { await api.patch(`/admin/laporan/${sesi.laporan.id_laporan}/buka-kembali`); toast('Laporan dapat direvisi psikolog'); load(); } catch (e) { toast(e.message, 'error'); } setDialog(null); }}>

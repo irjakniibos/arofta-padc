@@ -724,7 +724,7 @@ INSERT INTO `layanan_fee` (`id_layanan_fee`, `id_layanan`, `id_kategori_fee`, `n
 (12,4,8,100000.00),
 (13,5,11,150000.00);
 -- ---------------------------------------------------------------------
--- Migration lanjutan (sama dengan migrations/20261010000001 & 20261010000002)
+-- Migration lanjutan (sama dengan migrations/20261010000001 s.d. 20261203000001)
 -- ---------------------------------------------------------------------
 -- 20261010000001-booking-pembayaran-privasi: persetujuan privasi, klien walk-in, booking Admin, aturan bayar
 ALTER TABLE users
@@ -751,8 +751,30 @@ ALTER TABLE users
   ADD COLUMN google_id VARCHAR(255) NULL UNIQUE COMMENT 'claim sub akun Google' AFTER password,
   MODIFY password VARCHAR(255) NULL COMMENT 'hash bcrypt; NULL = hanya masuk dengan Google';
 
+-- 20261026000001-foto-psikolog: foto profil psikolog
+ALTER TABLE psikolog
+  ADD COLUMN foto_path VARCHAR(255) NULL,
+  ADD COLUMN foto_mime VARCHAR(100) NULL,
+  ADD COLUMN foto_updated_at DATETIME NULL;
+
+-- 20261203000001-alur-tes-konsultasi: layanan Tes (tanpa jadwal/psikolog) dan Konsultasi (slot per jam)
+ALTER TABLE layanan
+  ADD COLUMN jenis_layanan ENUM('Tes','Konsultasi') NOT NULL DEFAULT 'Konsultasi' AFTER kategori,
+  ADD INDEX idx_layanan_jenis (jenis_layanan, is_active);
+ALTER TABLE sesi_asesmen
+  MODIFY id_psikolog INT NULL COMMENT 'NULL = pesanan Tes (tanpa psikolog)',
+  MODIFY waktu TIME NULL COMMENT 'NULL = pesanan Tes (tanpa jam sesi)',
+  MODIFY tipe_sesi ENUM('Online','Offline') NULL,
+  ADD COLUMN akses_tes_dikirim_at DATETIME NULL COMMENT 'Link + kode token tes dikirim admin via WhatsApp' AFTER reminder_terkirim,
+  ADD COLUMN terkait_tes BOOLEAN NOT NULL DEFAULT FALSE COMMENT 'Konsultasi lanjutan dari hasil tes asesmen' AFTER akses_tes_dikirim_at,
+  ADD COLUMN hasil_tes_path VARCHAR(255) NULL AFTER terkait_tes,
+  ADD COLUMN hasil_tes_nama VARCHAR(255) NULL AFTER hasil_tes_path,
+  ADD COLUMN hasil_tes_mime VARCHAR(100) NULL AFTER hasil_tes_nama,
+  ADD COLUMN hasil_tes_ukuran INT NULL AFTER hasil_tes_mime;
+
 INSERT INTO `sequelize_meta` (`name`) VALUES ('20261009000001-initial-schema.js'),('20261009000002-ulasan.js'),
-('20261010000001-booking-pembayaran-privasi.js'),('20261010000002-login-google.js');
+('20261010000001-booking-pembayaran-privasi.js'),('20261010000002-login-google.js'),
+('20261026000001-foto-psikolog.js'),('20261203000001-alur-tes-konsultasi.js');
 INSERT INTO `sequelize_data` (`name`) VALUES ('20261009000001-master-data.js');
 
 SET FOREIGN_KEY_CHECKS = 1;

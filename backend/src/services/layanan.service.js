@@ -5,13 +5,14 @@ const AppError = require('../utils/AppError');
 const pick = require('../utils/pick');
 const { getPagination, buildMeta } = require('../utils/pagination');
 
-const FIELDS = ['nama_layanan', 'kategori', 'deskripsi', 'harga', 'durasi_menit', 'jenis_intake', 'id_template', 'is_active'];
-const PUBLIC_ATTR = ['id_layanan', 'nama_layanan', 'kategori', 'deskripsi', 'harga', 'durasi_menit', 'jenis_intake'];
+const FIELDS = ['nama_layanan', 'jenis_layanan', 'kategori', 'deskripsi', 'harga', 'durasi_menit', 'jenis_intake', 'id_template', 'is_active'];
+const PUBLIC_ATTR = ['id_layanan', 'nama_layanan', 'jenis_layanan', 'kategori', 'deskripsi', 'harga', 'durasi_menit', 'jenis_intake'];
 
 async function listPublic(query) {
   const where = { is_active: true };
   if (query.kategori) where.kategori = query.kategori;
-  return Layanan.findAll({ where, attributes: PUBLIC_ATTR, order: [['kategori', 'ASC'], ['nama_layanan', 'ASC']], limit: 100 });
+  if (query.jenis_layanan) where.jenis_layanan = query.jenis_layanan;
+  return Layanan.findAll({ where, attributes: PUBLIC_ATTR, order: [['jenis_layanan', 'DESC'], ['kategori', 'ASC'], ['nama_layanan', 'ASC']], limit: 100 });
 }
 
 async function getPublic(id) {
@@ -24,6 +25,7 @@ async function listAdmin(query) {
   const pg = getPagination(query);
   const where = {};
   if (query.kategori) where.kategori = query.kategori;
+  if (query.jenis_layanan) where.jenis_layanan = query.jenis_layanan;
   if (query.q) where.nama_layanan = { [Op.like]: `%${query.q}%` };
   if (query.is_active !== undefined) where.is_active = query.is_active === 'true';
   const { rows, count } = await Layanan.findAndCountAll({

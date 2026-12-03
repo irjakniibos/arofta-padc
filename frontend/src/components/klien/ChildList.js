@@ -15,9 +15,11 @@ import { useToast } from '@/components/ui/Toast';
 import { Loading, ErrorState } from '@/components/ui/DataState';
 
 /** `apiBase` = alamat profil klien di API, mis. /klien/profil/12 (klien) atau /admin/klien/12 (admin). */
-export default function ChildList({ apiBase, jenis, sections, judul, pk, ringkas, defaults = {}, tambahLabel }) {
+export default function ChildList({ apiBase, jenis, sections, judul, pk, ringkas, defaults = {}, tambahLabel, filter, keterangan, kosong }) {
   const base = `${apiBase}/${jenis}`;
-  const { data, error, loading, reload } = useApi(base);
+  const { data: semua, error, loading, reload } = useApi(base);
+  // `filter`: satu tabel (mis. keluarga) dibagi ke beberapa bagian formulir
+  const data = semua && filter ? semua.filter(filter) : semua;
   const toast = useToast();
   const form = useFormSubmit();
   const [edit, setEdit] = useState(null); // null | 'baru' | row
@@ -37,9 +39,10 @@ export default function ChildList({ apiBase, jenis, sections, judul, pk, ringkas
         <h3 className="text-[15px] font-semibold">{judul}</h3>
         <Button size="sm" variant="secondary" onClick={() => buka('baru')}><Plus className="h-4 w-4" />{tambahLabel || 'Tambah'}</Button>
       </div>
+      {keterangan && <p className="mt-1 text-[13px] text-ink-faint">{keterangan}</p>}
       {loading && <Loading />}
       {error && <ErrorState message={error} onRetry={reload} />}
-      {data && (data.length === 0 ? <p className="mt-3 text-sm text-ink-faint">Belum ada data.</p> : (
+      {data && (data.length === 0 ? <p className="mt-3 text-sm text-ink-faint">{kosong || 'Belum ada data.'}</p> : (
         <ul className="mt-3 divide-y divide-line rounded-panel border border-line bg-white">
           {data.map((r) => (
             <li key={r[pk]} className="flex items-start justify-between gap-4 px-4 py-3">

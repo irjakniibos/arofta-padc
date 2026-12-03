@@ -4,6 +4,7 @@ const psikolog = require('../services/psikolog.service');
 const klien = require('../services/klien.service');
 const jadwal = require('../services/jadwal.service');
 const sesi = require('../services/sesi.service');
+const kirimHasilTes = require('../utils/kirimHasilTes');
 const pembayaran = require('../services/pembayaran.service');
 const fee = require('../services/fee.service');
 const keuangan = require('../services/keuangan.service');
@@ -64,7 +65,8 @@ exports.getKlien = async (req, res) => {
 exports.listSesi = paged((req) => sesi.list(req.query));
 exports.detailSesi = async (req, res) => ok(res, await sesi.detail(req.params.id));
 exports.alokasiSesi = async (req, res) => { const d = await sesi.alokasi(req.params.id, req.validated); await audit.log(req, 'ALOKASI', 'sesi_asesmen', req.params.id, `slot ${req.validated.id_jadwal}`); return ok(res, d, 'Jadwal/psikolog sesi diperbarui'); };
-exports.tautanSesi = async (req, res) => { const d = await sesi.setTautan(req.params.id, req.validated); await audit.log(req, 'TAUTAN', 'sesi_asesmen', req.params.id); return ok(res, d, 'Tautan/lokasi sesi dikirim ke klien dan psikolog'); };
+exports.aksesTesDikirim = async (req, res) => { const d = await sesi.aksesTesDikirim(req.params.id); await audit.log(req, 'AKSES_TES', 'sesi_asesmen', req.params.id); return ok(res, d, 'Pesanan tes ditandai selesai (link dan token sudah dikirim)'); };
+exports.hasilTes = async (req, res) => kirimHasilTes(res, await sesi.hasilTes(req.params.id));
 exports.statusSesi = async (req, res) => { const d = await sesi.ubahStatus(req.params.id, req.body.status, {}, null); await audit.log(req, 'STATUS_SESI', 'sesi_asesmen', req.params.id, req.body.status); return ok(res, d); };
 exports.bookingAdmin = async (req, res) => {
   const s = await booking.createOlehAdmin(req.user, req.validated);

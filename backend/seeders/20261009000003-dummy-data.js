@@ -41,16 +41,30 @@ module.exports = {
       { id_user: id['psikolog2@arofta.id'], nama_lengkap: 'Psikolog Contoh Dua, M.Psi., Psikolog', sipp: 'SIPP-DUMMY-002', spesialisasi: 'Psikologi Industri & Organisasi', pengalaman_tahun: 5, profil_singkat: 'Akun contoh untuk pengujian sistem.', created_at: now, updated_at: now },
     ]);
     await qi.bulkInsert('klien', [
-      { id_user: id['klien1@mail.com'], hubungan_akun: 'Diri Sendiri', nomor_rekam_psikologi: 'RP-DUMMY-00001', nama_lengkap: 'Klien Contoh Satu', jenis_kelamin: 'Laki-laki', tempat_lahir: 'Sukoharjo', tanggal_lahir: '1995-05-12', no_hp: '081200000001', pendidikan_terakhir: 'S1', pekerjaan: 'Karyawan Swasta', status_pernikahan: 'Menikah', created_at: now, updated_at: now },
-      { id_user: id['klien1@mail.com'], hubungan_akun: 'Anak', nomor_rekam_psikologi: 'RP-DUMMY-00002', nama_lengkap: 'Anak Contoh', jenis_kelamin: 'Perempuan', tempat_lahir: 'Sukoharjo', tanggal_lahir: '2017-03-20', created_at: now, updated_at: now },
-      { id_user: id['klien2@mail.com'], hubungan_akun: 'Diri Sendiri', nomor_rekam_psikologi: 'RP-DUMMY-00003', nama_lengkap: 'Klien Contoh Dua', jenis_kelamin: 'Perempuan', tempat_lahir: 'Surakarta', tanggal_lahir: '2000-11-02', no_hp: '081200000002', pendidikan_terakhir: 'SMA', pekerjaan: 'Mahasiswa', status_pernikahan: 'Belum Menikah', created_at: now, updated_at: now },
+      { id_user: id['klien1@mail.com'], hubungan_akun: 'Diri Sendiri', nomor_rekam_psikologi: 'RP-DUMMY-00001', nama_lengkap: 'Klien Contoh Satu', jenis_kelamin: 'Laki-laki', tempat_lahir: 'Sukoharjo', tanggal_lahir: '1995-05-12', no_hp: '081200000001', agama: 'Islam', alamat_rumah: 'Kartasura, Sukoharjo', kewarganegaraan: 'Indonesia', suku_bangsa: 'Jawa', pendidikan_terakhir: 'S1', pekerjaan: 'Karyawan Swasta', status_pernikahan: 'Menikah', created_at: now, updated_at: now },
+      { id_user: id['klien1@mail.com'], hubungan_akun: 'Anak', nomor_rekam_psikologi: 'RP-DUMMY-00002', nama_lengkap: 'Anak Contoh', jenis_kelamin: 'Perempuan', tempat_lahir: 'Sukoharjo', tanggal_lahir: '2017-03-20', agama: 'Islam', alamat_rumah: 'Kartasura, Sukoharjo', created_at: now, updated_at: now },
+      { id_user: id['klien2@mail.com'], hubungan_akun: 'Diri Sendiri', nomor_rekam_psikologi: 'RP-DUMMY-00003', nama_lengkap: 'Klien Contoh Dua', jenis_kelamin: 'Perempuan', tempat_lahir: 'Surakarta', tanggal_lahir: '2000-11-02', no_hp: '081200000002', agama: 'Islam', alamat_rumah: 'Surakarta', kewarganegaraan: 'Indonesia', suku_bangsa: 'Jawa', pendidikan_terakhir: 'SMA', pekerjaan: 'Mahasiswa', status_pernikahan: 'Belum Menikah', created_at: now, updated_at: now },
+    ]);
+
+    // Formulir A (data keluarga) contoh agar akun dummy dewasa langsung bisa memesan.
+    // Profil anak sengaja dibiarkan belum lengkap (dipakai uji validasi formulir riwayat anak).
+    const [kl] = await qi.sequelize.query("SELECT id_klien, nomor_rekam_psikologi FROM klien WHERE nomor_rekam_psikologi LIKE 'RP-DUMMY-%'");
+    const idKlien = Object.fromEntries(kl.map((k) => [k.nomor_rekam_psikologi, k.id_klien]));
+    const ortu = (k, ayah, ibu) => [
+      { id_klien: k, kategori: 'Ayah', status_hubungan: 'Kandung', nama: ayah, jenis_kelamin: 'Laki-laki', masih_hidup: true, urutan: 1 },
+      { id_klien: k, kategori: 'Ibu', status_hubungan: 'Kandung', nama: ibu, jenis_kelamin: 'Perempuan', masih_hidup: true, urutan: 1 },
+    ];
+    await qi.bulkInsert('keluarga_klien', [
+      ...ortu(idKlien['RP-DUMMY-00001'], 'Ayah Contoh Satu', 'Ibu Contoh Satu'),
+      ...ortu(idKlien['RP-DUMMY-00003'], 'Ayah Contoh Dua', 'Ibu Contoh Dua'),
     ]);
 
     const [psi] = await qi.sequelize.query('SELECT id_psikolog FROM psikolog ORDER BY id_psikolog');
     const slots = [];
     for (const p of psi) {
       for (let d = 1; d <= 14; d += 1) {
-        for (const [mulai, selesai] of [['09:00:00', '11:00:00'], ['13:00:00', '15:00:00']]) {
+        // Slot konsultasi per jam (durasi 1 jam)
+        for (const [mulai, selesai] of [['09:00:00', '10:00:00'], ['13:00:00', '14:00:00']]) {
           slots.push({ id_psikolog: p.id_psikolog, tanggal: addDays(d), jam_mulai: mulai, jam_selesai: selesai, tipe_sesi: 'Keduanya', status_slot: 'Tersedia', created_at: now });
         }
       }

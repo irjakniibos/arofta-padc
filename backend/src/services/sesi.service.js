@@ -1,13 +1,17 @@
 /**
- * Pengelolaan sesi asesmen: monitoring status (KF-05/06), alokasi psikolog (KF-03),
- * tautan sesi daring (KF-15..17), perubahan status, dan pembuatan fee otomatis.
+ * Pengelolaan sesi/pesanan: monitoring status (KF-05/06), alokasi psikolog (KF-03), perubahan status,
+ * pembuatan fee otomatis, penanda link + kode token tes sudah dikirim, dan unduhan hasil tes asesmen.
+ * Tautan Zoom/lokasi sesi dikirim admin melalui WhatsApp (tidak disimpan di web).
  */
 const { Op } = require('sequelize');
 const {
   sequelize, SesiAsesmen, Klien, Layanan, Psikolog, Pembayaran, LaporanAsesmen, JadwalPsikolog, LayananFee, RekapFee,
   AnamnesisSesi, ObservasiMental, CatatanSoap, KategoriFee,
 } = require('../models');
-const { STATUS_SESI, TRANSISI_SESI, STATUS_BAYAR, STATUS_SLOT, TIPE_SESI, TIPE_NOTIF } = require('../config/constants');
+const {
+  STATUS_SESI, TRANSISI_SESI, STATUS_BAYAR, STATUS_SLOT, TIPE_SESI, TIPE_NOTIF, JENIS_LAYANAN,
+} = require('../config/constants');
+const berkasHasilTes = require('../utils/berkasHasilTes');
 const AppError = require('../utils/AppError');
 const { getPagination, buildMeta } = require('../utils/pagination');
 const { formatTanggalIndo, combineDateTime } = require('../utils/date');
@@ -17,7 +21,7 @@ const booking = require('./booking.service');
 
 const LIST_INCLUDE = [
   { model: Klien, as: 'klien', attributes: ['id_klien', 'nama_lengkap', 'nomor_rekam_psikologi'] },
-  { model: Layanan, as: 'layanan', attributes: ['id_layanan', 'nama_layanan', 'kategori'] },
+  { model: Layanan, as: 'layanan', attributes: ['id_layanan', 'nama_layanan', 'kategori', 'jenis_layanan'] },
   { model: Psikolog, as: 'psikolog', attributes: ['id_psikolog', 'nama_lengkap'] },
   { model: Pembayaran, as: 'pembayaran', attributes: ['id_pembayaran', 'status_pembayaran', 'total_bayar'] },
   { model: LaporanAsesmen, as: 'laporan', attributes: ['id_laporan', 'status_laporan'] },
@@ -29,6 +33,7 @@ function buildWhere(query) {
   if (query.tipe_sesi) where.tipe_sesi = query.tipe_sesi;
   if (query.id_psikolog) where.id_psikolog = query.id_psikolog;
   if (query.id_layanan) where.id_layanan = query.id_layanan;
+  if (query.jenis_layanan) where['$layanan.jenis_layanan$'] = query.jenis_layanan;
   if (query.dari || query.sampai) {
     where.tanggal = {};
     if (query.dari) where.tanggal[Op.gte] = query.dari;
@@ -52,10 +57,10 @@ async function list(query, scope = {}) {
   });
   const { rows, count } = await SesiAsesmen.findAndCountAll({
     where,
-    attributes: ['id_sesi', 'kode_booking', 'tanggal', 'waktu', 'tipe_sesi', 'status_asesmen', 'tautan_zoom', 'lokasi_ruangan', 'created_at'],
+    attributes: ['id_sesi', 'kode_booking', 'tanggal', 'waktu', 'tipe_sesi', 'status_asesmen', 'terkait_tes', 'akses_tes_dikirim_at', 'created_at'],
     include,
-    /* PERBAIKAN: Diurutkan secara DESC (terbaru di paling atas) berdasarkan tanggal dan waktu */
-    order: query.urut === 'terbaru' ? [['created_at', 'DESC']] : [['tanggal', 'DESC'], ['waktu', 'DESC']],
+    // Terbaru di atas (jadwal terjauh lebih dulu bila diurutkan per jadwal)
+    order: query.urut === 'terbaru' ? [['created_at', 'DESC']] : [['tanggal', 'DESC'], ['waktu', 'DESC'], ['id_sesi', 'DESC']],
     limit: pg.limit,
     offset: pg.offset,
     distinct: true,
@@ -87,14 +92,16 @@ async function detail(idSesi, scope = {}) {
   const sesi = await SesiAsesmen.findByPk(s.id_sesi, {
     include: [
       ...LIST_INCLUDE.filter((i) => !['klien', 'pembayaran', 'layanan'].includes(i.as)),
-      { model: Layanan, as: 'layanan', attributes: ['id_layanan', 'nama_layanan', 'kategori', 'jenis_intake'] },
+      { model: Layanan, as: 'layanan', attributes: ['id_layanan', 'nama_layanan', 'kategori', 'jenis_layanan', 'jenis_intake'] },
       { model: Pembayaran, as: 'pembayaran' },
       { model: AnamnesisSesi, as: 'anamnesis' },
       { model: ObservasiMental, as: 'observasi' },
       { model: CatatanSoap, as: 'soap' },
     ],
   });
-  const data = sesi.toJSON();
+  const data = booking.rapikanHasilTes(sesi.toJSON());
+  delete data.tautan_zoom;
+  delete data.lokasi_ruangan;
   data.klien = await klienService.getDetailLengkap(sesi.id_klien);
   data.riwayat_sesi_klien = await klienService.riwayatSesi(sesi.id_klien);
   return data;
@@ -102,6 +109,7 @@ async function detail(idSesi, scope = {}) {
 
 /** Membuat rekap fee psikolog dari tarif fee layanan saat sesi selesai. */
 async function buatFee(sesi, t) {
+  if (!sesi.id_psikolog) return 0; // pesanan Tes tidak melibatkan psikolog
   const tarif = await LayananFee.findAll({ where: { id_layanan: sesi.id_layanan }, include: [{ model: KategoriFee, as: 'kategori', attributes: ['nama_kategori'] }], transaction: t });
   for (const f of tarif) {
     await RekapFee.findOrCreate({
@@ -127,6 +135,9 @@ async function ubahStatus(idSesi, statusBaru, scope = {}, alasan = null) {
       lock: t.LOCK.UPDATE,
     });
     if (!sesi) throw AppError.notFound('Sesi tidak ditemukan');
+    if (!sesi.id_psikolog && statusBaru !== STATUS_SESI.BATAL) {
+      throw AppError.conflict('Pesanan tes diselesaikan dengan tombol "Link dan token sudah dikirim"');
+    }
     const allowed = TRANSISI_SESI[sesi.status_asesmen] || [];
     if (!allowed.includes(statusBaru)) throw AppError.conflict(`Status ${sesi.status_asesmen} tidak dapat diubah menjadi ${statusBaru}`);
 
@@ -137,7 +148,9 @@ async function ubahStatus(idSesi, statusBaru, scope = {}, alasan = null) {
         judul: `Sesi ${sesi.kode_booking} dibatalkan`,
         pesan: `Sesi ${sesi.layanan.nama_layanan} dibatalkan. Alasan: ${alasan || '-'}. Hubungi admin untuk penjadwalan ulang atau pengembalian dana.`,
       });
-      await notif.kirim({ idUser: sesi.psikolog.id_user, idSesi, tipe: TIPE_NOTIF.JADWAL, transaction: t, judul: `Sesi ${sesi.kode_booking} dibatalkan`, pesan: `Alasan: ${alasan || '-'}` });
+      if (sesi.psikolog) {
+        await notif.kirim({ idUser: sesi.psikolog.id_user, idSesi, tipe: TIPE_NOTIF.JADWAL, transaction: t, judul: `Sesi ${sesi.kode_booking} dibatalkan`, pesan: `Alasan: ${alasan || '-'}` });
+      }
       return { status_asesmen: STATUS_SESI.BATAL };
     }
 
@@ -170,6 +183,7 @@ async function alokasi(idSesi, { id_jadwal: idJadwal }) {
       transaction: t, lock: t.LOCK.UPDATE,
     });
     if (!sesi) throw AppError.notFound('Sesi tidak ditemukan');
+    if (!sesi.id_psikolog) throw AppError.badRequest('Pesanan tes tidak memiliki jadwal sesi');
     if (sesi.status_asesmen !== STATUS_SESI.TERDAFTAR) throw AppError.conflict('Hanya sesi berstatus Terdaftar yang dapat dijadwalkan ulang');
     const slot = await JadwalPsikolog.findByPk(idJadwal, { transaction: t, lock: t.LOCK.UPDATE, include: [{ model: Psikolog, as: 'psikolog', attributes: ['id_user', 'nama_lengkap'] }] });
     if (!slot || slot.status_slot !== STATUS_SLOT.TERSEDIA) throw AppError.conflict('Slot tujuan tidak tersedia');
@@ -192,41 +206,43 @@ async function alokasi(idSesi, { id_jadwal: idJadwal }) {
   return detail(idSesi);
 }
 
-/** Admin menginput tautan Zoom (online) atau lokasi ruangan (offline), lalu dikirim ke klien & psikolog. */
-async function setTautan(idSesi, data) {
-  const sesi = await SesiAsesmen.findByPk(idSesi, {
-    include: [
-      { model: Pembayaran, as: 'pembayaran', attributes: ['status_pembayaran'] },
-      { model: Klien, as: 'klien', attributes: ['id_user'] },
-      { model: Psikolog, as: 'psikolog', attributes: ['id_user'] },
-      { model: Layanan, as: 'layanan', attributes: ['nama_layanan'] },
-    ],
-  });
-  if (!sesi) throw AppError.notFound('Sesi tidak ditemukan');
-  if ([STATUS_SESI.SELESAI, STATUS_SESI.BATAL].includes(sesi.status_asesmen)) throw AppError.conflict('Sesi sudah selesai/batal');
-  if (!sesi.pembayaran || sesi.pembayaran.status_pembayaran !== STATUS_BAYAR.LUNAS) throw AppError.conflict('Tautan/lokasi dikirim setelah pembayaran lunas');
-
-  const values = {};
-  if (sesi.tipe_sesi === TIPE_SESI.ONLINE) {
-    if (!data.tautan_zoom) throw AppError.badRequest('Tautan sesi daring wajib diisi untuk sesi Online');
-    values.tautan_zoom = data.tautan_zoom;
-  } else {
-    if (!data.lokasi_ruangan) throw AppError.badRequest('Lokasi ruangan wajib diisi untuk sesi Offline');
-    values.lokasi_ruangan = data.lokasi_ruangan;
-  }
-  await sesi.update(values);
-
-  const jadwal = `${formatTanggalIndo(sesi.tanggal)} pukul ${String(sesi.waktu).slice(0, 5)} WIB`;
-  const isi = sesi.tipe_sesi === TIPE_SESI.ONLINE ? `Tautan sesi daring: ${values.tautan_zoom}` : `Lokasi: ${values.lokasi_ruangan}`;
-  for (const idUser of [sesi.klien.id_user, sesi.psikolog.id_user]) {
-    await notif.kirim({
-      idUser, idSesi, tipe: TIPE_NOTIF.TAUTAN,
-      judul: `${sesi.tipe_sesi === TIPE_SESI.ONLINE ? 'Tautan' : 'Lokasi'} sesi ${sesi.kode_booking}`,
-      pesan: `Sesi ${sesi.layanan.nama_layanan} pada ${jadwal}.\n${isi}`,
-      cta: sesi.tipe_sesi === TIPE_SESI.ONLINE ? { label: 'Buka Tautan Sesi', url: values.tautan_zoom } : null,
+/**
+ * Admin menandai link + kode token tes asesmen sudah dikirim ke klien melalui WhatsApp.
+ * Pesanan Tes dianggap selesai (status Selesai) sejak saat itu.
+ */
+async function aksesTesDikirim(idSesi) {
+  await sequelize.transaction(async (t) => {
+    const sesi = await SesiAsesmen.findByPk(idSesi, {
+      include: [
+        { model: Pembayaran, as: 'pembayaran', attributes: ['status_pembayaran'] },
+        { model: Klien, as: 'klien', attributes: ['id_user'] },
+        { model: Layanan, as: 'layanan', attributes: ['nama_layanan', 'jenis_layanan'] },
+      ],
+      transaction: t, lock: t.LOCK.UPDATE,
     });
-  }
+    if (!sesi) throw AppError.notFound('Pesanan tidak ditemukan');
+    if (sesi.layanan.jenis_layanan !== JENIS_LAYANAN.TES) throw AppError.badRequest('Hanya untuk pesanan layanan tes');
+    if (sesi.status_asesmen !== STATUS_SESI.TERDAFTAR) throw AppError.conflict(`Pesanan berstatus ${sesi.status_asesmen}`);
+    if (!sesi.pembayaran || sesi.pembayaran.status_pembayaran !== STATUS_BAYAR.LUNAS) {
+      throw AppError.conflict('Tandai pembayaran Lunas terlebih dahulu sebelum mengirim link dan token tes');
+    }
+    await sesi.update({ status_asesmen: STATUS_SESI.SELESAI, akses_tes_dikirim_at: new Date() }, { transaction: t });
+    await notif.kirim({
+      idUser: sesi.klien.id_user, idSesi, tipe: TIPE_NOTIF.TAUTAN, transaction: t,
+      judul: `Link tes ${sesi.kode_booking} sudah dikirim`,
+      pesan: `Link dan kode token ${sesi.layanan.nama_layanan} sudah dikirim admin melalui WhatsApp. `
+        + 'Bila setelah tes Anda ingin konsultasi dengan psikolog, pesan layanan konsultasi dan lampirkan file hasil tes Anda.',
+    });
+  });
   return detail(idSesi);
 }
 
-module.exports = { list, ringkasanStatus, detail, findSesi, ubahStatus, alokasi, setTautan, buatFee };
+/** Berkas hasil tes untuk psikolog penangani (scope id_psikolog) atau Admin. */
+async function hasilTes(idSesi, scope = {}) {
+  const s = await findSesi(idSesi, scope);
+  return { path: await berkasHasilTes.lokasi(s.hasil_tes_path), nama: s.hasil_tes_nama, mime: s.hasil_tes_mime };
+}
+
+module.exports = {
+  list, ringkasanStatus, detail, findSesi, ubahStatus, alokasi, aksesTesDikirim, hasilTes, buatFee,
+};

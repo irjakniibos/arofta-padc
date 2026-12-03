@@ -7,16 +7,13 @@ const { idParam } = require('../validators/common');
 const { KATEGORI_LAYANAN } = require('../config/constants');
 const h = require('../utils/asyncHandler');
 
-router.get('/layanan', validate([query('kategori').optional().isIn(KATEGORI_LAYANAN)]), h(c.listLayanan));
+router.get('/layanan', validate([query('kategori').optional().isIn(KATEGORI_LAYANAN), query('jenis_layanan').optional().isIn(['Tes', 'Konsultasi'])]), h(c.listLayanan));
 router.get('/layanan/:id', validate([idParam()]), h(c.getLayanan));
 router.get('/psikolog', h(c.listPsikolog));
-
-// Endpoint detail psikolog publik
+// (\\d+) agar tidak bentrok dengan route /psikolog/dashboard dsb. milik role Psikolog
 router.get('/psikolog/:id(\\d+)', validate([idParam()]), h(c.getPsikolog));
-
-// Endpoint ulasan & foto (disederhanakan parameternya agar tidak mismatch regex)
-router.get('/psikolog/:id/ulasan', validate([idParam(), query('page').optional().isInt({ min: 1 }).toInt(), query('limit').optional().isInt({ min: 1, max: 50 }).toInt()]), h(c.ulasanPsikolog));
-router.get('/psikolog/:id/foto', validate([idParam()]), h(c.fotoPsikolog));
+router.get('/psikolog/:id(\\d+)/ulasan', validate([idParam(), query('page').optional().isInt({ min: 1 }).toInt(), query('limit').optional().isInt({ min: 1, max: 50 }).toInt()]), h(c.ulasanPsikolog));
+router.get('/psikolog/:id(\\d+)/foto', validate([idParam()]), h(c.fotoPsikolog));
 
 router.get('/jadwal/kalender', validate([
   query('bulan').optional().isInt({ min: 1, max: 12 }).toInt(),

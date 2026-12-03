@@ -32,14 +32,16 @@ exports.saveIntakeDewasa = async (req, res) => ok(res, await klien.saveIntakeDew
 exports.getIntakeAnak = async (req, res) => { await klien.assertOwner(uid(req), kid(req)); return ok(res, await klien.getIntakeAnak(kid(req))); };
 exports.saveIntakeAnak = async (req, res) => ok(res, await klien.saveIntakeAnak(uid(req), kid(req), req.validated), 'Formulir riwayat anak tersimpan');
 
+const kirimHasilTes = require('../utils/kirimHasilTes');
+
 exports.booking = async (req, res) => {
-  const data = await booking.create(uid(req), req.validated);
+  const data = await booking.create(uid(req), req.validated, req.file);
   await audit.log(req, 'BOOKING', 'sesi_asesmen', data.id_sesi, data.kode_booking);
-  return created(res, data, 'Booking berhasil. Silakan selesaikan pembayaran');
+  return created(res, data, 'Pesanan dibuat. Lanjutkan konfirmasi melalui WhatsApp admin');
 };
 exports.listSesi = async (req, res) => { const r = await booking.listMilik(uid(req), req.query); return ok(res, r.rows, 'Berhasil', r.meta); };
 exports.detailSesi = async (req, res) => ok(res, await booking.detailMilik(uid(req), req.params.id));
-exports.konfirmasiBayar = async (req, res) => ok(res, await booking.konfirmasiBayar(uid(req), req.params.id), 'Konfirmasi terkirim, menunggu verifikasi admin');
+exports.hasilTes = async (req, res) => { const f = await booking.hasilTesMilik(uid(req), req.params.id); return kirimHasilTes(res, f); };
 exports.batalSesi = async (req, res) => {
   const data = await booking.batalOlehKlien(uid(req), req.params.id, req.validated.alasan);
   await audit.log(req, 'CANCEL', 'sesi_asesmen', req.params.id, 'Dibatalkan klien');

@@ -1,11 +1,12 @@
 /** Slot ketersediaan jadwal psikolog (KF-02). Mencegah slot tumpang tindih. */
 const { Op } = require('sequelize');
 const { JadwalPsikolog, Psikolog, User } = require('../models');
-const { STATUS_SLOT, TIPE_SESI, SETTING } = require('../config/constants');
+const { STATUS_SLOT, TIPE_SESI, SETTING, JAM_KERJA } = require('../config/constants');
 const AppError = require('../utils/AppError');
 const { getPagination, buildMeta } = require('../utils/pagination');
 const { toDateString, combineDateTime, addHours } = require('../utils/date');
 const pengaturan = require('./pengaturan.service');
+const infoFoto = require('../utils/infoFoto');
 
 const MAX_BULK_HARI = 62;
 const norm = (t) => (String(t).length === 5 ? `${t}:00` : String(t));
@@ -26,8 +27,22 @@ function assertFuture(tanggal, jamMulai) {
   if (combineDateTime(tanggal, jamMulai) <= new Date()) throw AppError.badRequest('Jadwal harus di waktu yang akan datang');
 }
 
+const pad = (n) => String(n).padStart(2, '0');
+
+/** Jam selesai slot = jam mulai + durasi slot (1 jam). */
+function jamSelesai(mulai) {
+  const [h, m] = norm(mulai).split(':').map(Number);
+  const total = h * 60 + m + JAM_KERJA.DURASI_SLOT_MENIT;
+  return `${pad(Math.floor(total / 60))}:${pad(total % 60)}:00`;
+}
+
+/** Slot konsultasi per jam: mulai tepat di jam bulat 08.00 sampai 16.00 WIB, durasi 1 jam, setiap hari. */
 function assertJam(mulai, selesai) {
-  if (selesai <= mulai) throw AppError.badRequest('Jam selesai harus setelah jam mulai');
+  const [h, m, d] = norm(mulai).split(':').map(Number);
+  if (m !== 0 || d !== 0 || h < JAM_KERJA.SLOT_PERTAMA || h > JAM_KERJA.SLOT_TERAKHIR) {
+    throw AppError.badRequest(`Jam mulai harus tepat per jam antara ${pad(JAM_KERJA.SLOT_PERTAMA)}.00 dan ${pad(JAM_KERJA.SLOT_TERAKHIR)}.00 WIB`);
+  }
+  if (selesai && norm(selesai) !== jamSelesai(mulai)) throw AppError.badRequest('Durasi slot jadwal 1 jam');
 }
 
 async function list(idPsikolog, query) {
@@ -44,8 +59,8 @@ async function list(idPsikolog, query) {
 
 async function create(idPsikolog, data) {
   const mulai = norm(data.jam_mulai);
-  const selesai = norm(data.jam_selesai);
-  assertJam(mulai, selesai);
+  const selesai = jamSelesai(mulai);
+  assertJam(mulai, data.jam_selesai);
   assertFuture(data.tanggal, mulai);
   await assertNoOverlap(idPsikolog, data.tanggal, mulai, selesai);
   return JadwalPsikolog.create({
@@ -61,8 +76,8 @@ async function createBulk(idPsikolog, data) {
   if (end < start) throw AppError.badRequest('Tanggal selesai harus setelah tanggal mulai');
   if ((end - start) / 86400000 > MAX_BULK_HARI) throw AppError.badRequest(`Rentang maksimal ${MAX_BULK_HARI} hari`);
   const hari = new Set(data.hari.map(Number));
-  const slots = data.slot.map((s) => ({ mulai: norm(s.jam_mulai), selesai: norm(s.jam_selesai) }));
-  slots.forEach((s) => assertJam(s.mulai, s.selesai));
+  const slots = data.slot.map((s) => ({ mulai: norm(s.jam_mulai), selesai: jamSelesai(s.jam_mulai), input: s.jam_selesai }));
+  slots.forEach((s) => assertJam(s.mulai, s.input));
 
   let dibuat = 0;
   let dilewati = 0;
@@ -97,9 +112,9 @@ async function update(idPsikolog, idJadwal, data) {
   const j = await findOwned(idPsikolog, idJadwal);
   if (j.status_slot === STATUS_SLOT.DIPESAN) throw AppError.conflict('Slot sudah dipesan klien dan tidak dapat diubah');
   const tanggal = data.tanggal || j.tanggal;
-  const mulai = data.jam_mulai ? norm(data.jam_mulai) : j.jam_mulai;
-  const selesai = data.jam_selesai ? norm(data.jam_selesai) : j.jam_selesai;
-  assertJam(mulai, selesai);
+  const mulai = data.jam_mulai ? norm(data.jam_mulai) : norm(j.jam_mulai);
+  const selesai = jamSelesai(mulai);
+  assertJam(mulai, data.jam_selesai);
   assertFuture(tanggal, mulai);
   await assertNoOverlap(j.id_psikolog, tanggal, mulai, selesai, j.id_jadwal);
   const values = { tanggal, jam_mulai: mulai, jam_selesai: selesai };
@@ -136,22 +151,8 @@ async function tersedia(query, { staf = false } = {}) {
     limit: 200,
   });
   const palingAwal = staf ? new Date() : addHours(new Date(), await pengaturan.getNumber(SETTING.BATAS_BOOKING_JAM, 3));
-  const filtered = rows.filter((r) => combineDateTime(r.tanggal, r.jam_mulai) > palingAwal);
-
-  return filtered.map((r) => {
-    const item = r.toJSON();
-    if (item.psikolog) {
-      const punyaFoto = Boolean(item.psikolog.foto_path);
-      const fotoVersi = item.psikolog.foto_updated_at ? new Date(item.psikolog.foto_updated_at).getTime() : null;
-      item.psikolog = {
-        ...item.psikolog,
-        punya_foto: punyaFoto,
-        foto_versi: fotoVersi,
-        foto_url: punyaFoto ? `/api/v1/public/psikolog/${item.psikolog.id_psikolog}/foto?v=${fotoVersi}` : null,
-      };
-    }
-    return item;
-  });
+  return rows.filter((r) => combineDateTime(r.tanggal, r.jam_mulai) > palingAwal)
+    .map((r) => { const item = r.toJSON(); if (item.psikolog) item.psikolog = infoFoto(item.psikolog); return item; });
 }
 
-module.exports = { list, create, createBulk, update, remove, tersedia, findOwned, assertNoOverlap, assertJam, norm };
+module.exports = { list, create, createBulk, update, remove, tersedia, findOwned, assertNoOverlap, assertJam, jamSelesai, norm };

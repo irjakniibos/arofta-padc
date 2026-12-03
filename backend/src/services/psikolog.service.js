@@ -9,13 +9,13 @@ const AppError = require('../utils/AppError');
 const pick = require('../utils/pick');
 const { getPagination, buildMeta } = require('../utils/pagination');
 const { hashPassword } = require('./auth.service');
+const infoFoto = require('../utils/infoFoto');
+const env = require('../config/env');
 
 const PROFILE_FIELDS = ['nama_lengkap', 'sipp', 'str', 'spesialisasi', 'pengalaman_tahun', 'profil_singkat', 'no_hp'];
-// Tambahkan 'foto_path' ke PUBLIC_ATTR
 const PUBLIC_ATTR = ['id_psikolog', 'nama_lengkap', 'spesialisasi', 'pengalaman_tahun', 'profil_singkat', 'foto_updated_at', 'foto_path'];
 
-const FOTO_DIR = path.join(__dirname, '..', '..', 'storage', 'foto');
-const ALT_FOTO_DIR = path.join(__dirname, '..', '..', 'storage', 'uploads', 'foto-psikolog');
+const FOTO_DIR = path.join(env.storage.root, 'foto');
 const EXT_BY_MIME = { 'image/jpeg': '.jpg', 'image/png': '.png' };
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -89,14 +89,7 @@ async function setActive(id, isActive) {
 /** Profil milik psikolog. Path file foto tidak dikirim ke frontend, hanya penanda punya_foto + foto_versi (cache-buster). */
 async function getOwnProfile(idPsikolog) {
   const p = await Psikolog.findByPk(idPsikolog, { include: [{ model: User, as: 'akun', attributes: ['email'] }] });
-  if (!p) return null;
-  const json = p.toJSON();
-  const punyaFoto = Boolean(json.foto_path);
-  const fotoVersi = json.foto_updated_at ? new Date(json.foto_updated_at).getTime() : null;
-  delete json.foto_path;
-  delete json.foto_mime;
-  delete json.foto_updated_at;
-  return { ...json, punya_foto: punyaFoto, foto_versi: fotoVersi };
+  return p ? infoFoto(p) : null;
 }
 
 async function updateOwnProfile(idPsikolog, data) {
@@ -119,7 +112,6 @@ const hapusBerkas = async (nama) => {
   if (!nama) return;
   const fileName = path.basename(nama);
   await fs.unlink(path.join(FOTO_DIR, fileName)).catch(() => {});
-  await fs.unlink(path.join(ALT_FOTO_DIR, fileName)).catch(() => {});
 };
 
 async function uploadFoto(idPsikolog, file) {
@@ -162,26 +154,12 @@ async function getFotoFile(idPsikolog) {
   });
   if (!p || !p.foto_path) throw AppError.notFound('Foto tidak ditemukan');
 
-  const fileName = path.basename(p.foto_path);
-  let filePath = path.join(FOTO_DIR, fileName);
-
-  try {
-    await fs.access(filePath);
-  } catch {
-    // Fallback pencarian ke folder uploads jika file fisik berada di direktori alternatif
-    const altPath = path.join(ALT_FOTO_DIR, fileName);
-    try {
-      await fs.access(altPath);
-      filePath = altPath;
-    } catch {
-      throw AppError.notFound('File foto fisik tidak ditemukan di server');
-    }
-  }
-
+  const filePath = path.join(FOTO_DIR, path.basename(p.foto_path));
+  await fs.access(filePath).catch(() => { throw AppError.notFound('Foto tidak ditemukan'); });
   return { path: filePath, mime: p.foto_mime || 'image/jpeg' };
 }
 
 module.exports = {
   listPublic, getPublic, listAdmin, getById, create, update, setActive, getOwnProfile, updateOwnProfile,
-  uploadFoto, deleteFoto, getFotoFile,
+  uploadFoto, deleteFoto, getFotoFile, infoFoto,
 };

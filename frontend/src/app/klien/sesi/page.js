@@ -11,7 +11,11 @@ import Pagination from '@/components/ui/Pagination';
 import Table from '@/components/ui/Table';
 import { Loading, ErrorState } from '@/components/ui/DataState';
 import { useApi } from '@/lib/use-api';
+import { MessageCircle } from 'lucide-react';
 import { jam, tanggal, rupiah } from '@/lib/format';
+import { tautanWa, pesanPesanan } from '@/lib/whatsapp';
+
+const BELUM_BAYAR = ['Menunggu Pembayaran', 'Menunggu Verifikasi', 'Ditolak'];
 
 export default function SesiKlienPage() {
   const [waktu, setWaktu] = useState('mendatang');
@@ -20,25 +24,34 @@ export default function SesiKlienPage() {
 
   return (
     <>
-      <PageHeader title="Jadwal & pembayaran" description="Status sesi, pembayaran, dan tautan sesi daring." action={<Button href="/klien/booking">Pesan layanan</Button>} />
+      <PageHeader title="Jadwal & pembayaran" description="Status pesanan tes dan sesi konsultasi beserta pembayarannya." action={<Button href="/klien/booking">Pesan layanan</Button>} />
       <Tabs className="mb-4" value={waktu} onChange={(v) => { setWaktu(v); setPage(1); }}
         tabs={[{ value: 'mendatang', label: 'Mendatang' }, { value: 'lampau', label: 'Riwayat' }]} />
       {loading && !data && <Loading />}
       {error && <ErrorState message={error} onRetry={reload} />}
       {data && (
         <Panel>
-          <Table rowKey="id_sesi" rows={data} empty={waktu === 'mendatang' ? 'Belum ada sesi mendatang.' : 'Belum ada riwayat sesi.'}
+          <Table rowKey="id_sesi" rows={data} empty={waktu === 'mendatang' ? 'Belum ada pesanan atau sesi mendatang.' : 'Belum ada riwayat.'}
             columns={[
               { key: 'jadwal', label: 'Jadwal', render: (s) => (
                 <Link href={`/klien/sesi/${s.id_sesi}`} className="font-medium hover:text-violet-deep">
                   <span className="block">{tanggal(s.tanggal)}</span>
-                  <span className="text-[13px] text-ink-soft tabular">{jam(s.waktu)} WIB, {s.tipe_sesi === 'Online' ? 'daring' : 'tatap muka'}</span>
+                  <span className="text-[13px] text-ink-soft tabular">
+                    {s.waktu ? `${jam(s.waktu)} WIB, ${s.tipe_sesi === 'Online' ? 'online' : 'offline'}` : 'Tes daring, tanggal pesan'}
+                  </span>
                 </Link>) },
               { key: 'layanan', label: 'Layanan', render: (s) => <><span className="block">{s.layanan?.nama_layanan}</span><span className="text-[13px] text-ink-soft">{s.klien?.nama_lengkap}</span></> },
-              { key: 'psikolog', label: 'Psikolog', render: (s) => s.psikolog?.nama_lengkap },
+              { key: 'psikolog', label: 'Psikolog', render: (s) => s.psikolog?.nama_lengkap || '-' },
               { key: 'bayar', label: 'Pembayaran', render: (s) => s.pembayaran ? <><Badge status={s.pembayaran.status_pembayaran} /><span className="mt-1 block text-[13px] tabular text-ink-soft">{rupiah(s.pembayaran.total_bayar)}</span></> : '-' },
-              { key: 'status', label: 'Status sesi', render: (s) => <Badge status={s.status_asesmen} /> },
+              { key: 'status', label: 'Status', render: (s) => <Badge status={s.status_asesmen} /> },
               { key: 'aksi', label: 'Aksi', render: (s) => (
+                <div className="flex flex-col items-start gap-2">
+                {s.status_asesmen === 'Terdaftar' && BELUM_BAYAR.includes(s.pembayaran?.status_pembayaran) && tautanWa(s.info_pembayaran?.kontak_whatsapp) && (
+                  <a href={tautanWa(s.info_pembayaran.kontak_whatsapp, pesanPesanan(s))} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-violet px-3 py-1.5 text-sm font-semibold text-white hover:bg-violet-deep">
+                    <MessageCircle className="h-4 w-4" />Kirim ulang ke WhatsApp admin
+                  </a>
+                )}
                 <Link
                   href={`/klien/sesi/${s.id_sesi}`}
                   onClick={(e) => e.stopPropagation()}
@@ -47,6 +60,7 @@ export default function SesiKlienPage() {
                   Lihat detail
                   <span aria-hidden="true">›</span>
                 </Link>
+                </div>
               ) },
             ]} />
           <Pagination meta={meta} onPage={setPage} />

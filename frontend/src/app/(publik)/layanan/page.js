@@ -22,7 +22,8 @@ export default async function LayananPage({ searchParams }) {
     <div className="mx-auto max-w-6xl px-5 py-14">
       <h1 className="font-serif text-4xl font-medium">Layanan dan harga</h1>
       <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink-soft">
-        Harga sudah termasuk pemeriksaan dan laporan hasil tertulis. Pembayaran melalui transfer bank setelah memilih jadwal.
+        Ada dua jenis layanan. Tes asesmen dikerjakan secara daring; link dan kode token dikirim admin melalui WhatsApp setelah pembayaran.
+        Konsultasi dilakukan bersama psikolog sesuai jadwal yang Anda pilih, secara online atau tatap muka. Pembayaran melalui transfer bank yang dikonfirmasi lewat WhatsApp.
       </p>
 
       <nav aria-label="Filter kategori" className="mt-8 flex flex-wrap gap-2 border-b border-line pb-4">
@@ -45,7 +46,9 @@ export default async function LayananPage({ searchParams }) {
                   <div>
                     <Link href={`/layanan/${l.id_layanan}`} className="text-[17px] font-semibold hover:text-violet-deep">{l.nama_layanan}</Link>
                     {l.deskripsi && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">{l.deskripsi}</p>}
-                    <p className="mt-2 text-[13px] text-ink-faint">Durasi {durasi(l.durasi_menit)}. {INTAKE_LABEL[l.jenis_intake]}.</p>
+                    <p className="mt-2 text-[13px] text-ink-faint">
+                      {l.jenis_layanan === 'Tes' ? 'Tes asesmen daring, tanpa jadwal' : `Konsultasi dengan psikolog, ${durasi(l.durasi_menit)}`}. {INTAKE_LABEL[l.jenis_intake]}.
+                    </p>
                   </div>
                   <div className="flex items-center gap-5 md:justify-end">
                     <span className="text-lg font-semibold tabular">{rupiah(l.harga)}</span>
