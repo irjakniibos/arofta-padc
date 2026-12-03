@@ -12,7 +12,7 @@ const NAV = [
   { href: '/layanan', label: 'Layanan' },
   { href: '/tim-psikolog', label: 'Tim psikolog' },
   { href: '/jadwal', label: 'Jadwal tersedia' },
-  { href: '/#alur', label: 'Cara memesan' },
+  { href: '/panduan-pemesanan', label: 'Cara memesan' },
   { href: '/#kontak', label: 'Kontak' },
 ];
 

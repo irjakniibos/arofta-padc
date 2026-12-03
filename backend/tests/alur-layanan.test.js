@@ -73,6 +73,12 @@ describe('Alur 1: pesan tes asesmen pihak ketiga', () => {
     expect(ctx.pesananTes.persetujuan_versi).toBe('1.0');
   });
 
+  test('jenis layanan yang sudah pernah dipesan tidak dapat diubah', async () => {
+    const res = await admin.put(`${BASE}/admin/layanan/${ctx.tes.id_layanan}`).send({ jenis_layanan: 'Konsultasi' });
+    expect(res.status).toBe(409);
+    expect((await admin.put(`${BASE}/admin/layanan/${ctx.tes.id_layanan}`).send({ jenis_layanan: 'Tes', harga: Number(ctx.tes.harga) })).status).toBe(200);
+  });
+
   test('link tes baru bisa ditandai terkirim setelah Lunas; pesanan selesai tanpa fee', async () => {
     const url = `${BASE}/admin/sesi/${ctx.pesananTes.id_sesi}/akses-tes`;
     expect((await admin.patch(url)).status).toBe(409);

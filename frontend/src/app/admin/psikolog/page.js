@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import PageHeader from '@/components/layout/PageHeader';
@@ -20,7 +19,6 @@ import { api } from '@/lib/api';
 import { AKUN_PSIKOLOG, PROFIL_PSIKOLOG } from '@/lib/form-defs-admin';
 
 export default function PsikologAdminPage() {
-  const router = useRouter();
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
@@ -30,7 +28,7 @@ export default function PsikologAdminPage() {
   const simpan = async (e) => {
     e.preventDefault();
     const r = await f.submit(() => api.post('/admin/psikolog', f.value), 'Akun psikolog dibuat');
-    if (r) { setOpen(false); f.setValue({}); router.push(`/admin/psikolog/${r.data.id_psikolog}`); }
+    if (r) { setOpen(false); f.setValue({}); reload(); }
   };
 
   return (

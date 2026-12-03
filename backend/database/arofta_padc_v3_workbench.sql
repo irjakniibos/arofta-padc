@@ -772,9 +772,32 @@ ALTER TABLE sesi_asesmen
   ADD COLUMN hasil_tes_mime VARCHAR(100) NULL AFTER hasil_tes_nama,
   ADD COLUMN hasil_tes_ukuran INT NULL AFTER hasil_tes_mime;
 
+-- 20261203000002-data-layanan-tes: layanan tes jadi jenis Tes, ditambah layanan Konsultasi hasil tes
+INSERT INTO layanan (nama_layanan, jenis_layanan, kategori, deskripsi, harga, durasi_menit, jenis_intake, id_template, is_active, created_at, updated_at)
+  SELECT 'Konsultasi Hasil Tes Anak', 'Konsultasi', 'Anak dan Remaja', 'Konsultasi dengan psikolog untuk membahas hasil tes psikologi anak.', 250000, 60, 'Anak', (SELECT id_template FROM template_laporan WHERE kode = 'TES_ANAK'), 1, NOW(), NOW();
+INSERT INTO layanan_fee (id_layanan, id_kategori_fee, nominal)
+  SELECT l.id_layanan, k.id_kategori_fee, k.nominal_default FROM layanan l JOIN kategori_fee k ON k.nama_kategori IN ('Konseling sedang', 'Penyusunan HPP sedang') WHERE l.nama_layanan = 'Konsultasi Hasil Tes Anak';
+UPDATE layanan SET jenis_layanan = 'Tes', id_template = NULL WHERE nama_layanan = 'Tes Psikologi Anak';
+INSERT INTO layanan (nama_layanan, jenis_layanan, kategori, deskripsi, harga, durasi_menit, jenis_intake, id_template, is_active, created_at, updated_at)
+  SELECT 'Konsultasi Minat Bakat & Penjurusan', 'Konsultasi', 'Anak dan Remaja', 'Konsultasi hasil tes minat bakat dan rekomendasi jurusan.', 250000, 60, 'Dewasa', (SELECT id_template FROM template_laporan WHERE kode = 'MINAT_BAKAT'), 1, NOW(), NOW();
+INSERT INTO layanan_fee (id_layanan, id_kategori_fee, nominal)
+  SELECT l.id_layanan, k.id_kategori_fee, k.nominal_default FROM layanan l JOIN kategori_fee k ON k.nama_kategori IN ('Konseling sedang', 'Penyusunan HPP sedang') WHERE l.nama_layanan = 'Konsultasi Minat Bakat & Penjurusan';
+UPDATE layanan SET jenis_layanan = 'Tes', id_template = NULL WHERE nama_layanan = 'Tes Minat Bakat & Penjurusan';
+INSERT INTO layanan (nama_layanan, jenis_layanan, kategori, deskripsi, harga, durasi_menit, jenis_intake, id_template, is_active, created_at, updated_at)
+  SELECT 'Konsultasi Hasil Asesmen Rekrutmen', 'Konsultasi', 'Industri', 'Konsultasi dan penyusunan laporan hasil asesmen rekrutmen.', 300000, 60, 'Dewasa', (SELECT id_template FROM template_laporan WHERE kode = 'REKRUTMEN'), 1, NOW(), NOW();
+INSERT INTO layanan_fee (id_layanan, id_kategori_fee, nominal)
+  SELECT l.id_layanan, k.id_kategori_fee, k.nominal_default FROM layanan l JOIN kategori_fee k ON k.nama_kategori IN ('Konseling sedang', 'Penyusunan HPP sedang') WHERE l.nama_layanan = 'Konsultasi Hasil Asesmen Rekrutmen';
+UPDATE layanan SET jenis_layanan = 'Tes', id_template = NULL WHERE nama_layanan = 'Asesmen Rekrutmen Karyawan';
+INSERT INTO layanan (nama_layanan, jenis_layanan, kategori, deskripsi, harga, durasi_menit, jenis_intake, id_template, is_active, created_at, updated_at)
+  SELECT 'Konsultasi Psikologi Umum', 'Konsultasi', 'Masyarakat Umum', 'Konsultasi dengan psikolog untuk membahas hasil psikotes umum.', 250000, 60, 'Dewasa', (SELECT id_template FROM template_laporan WHERE kode = 'PSIKOLOGI_UMUM'), 1, NOW(), NOW();
+INSERT INTO layanan_fee (id_layanan, id_kategori_fee, nominal)
+  SELECT l.id_layanan, k.id_kategori_fee, k.nominal_default FROM layanan l JOIN kategori_fee k ON k.nama_kategori IN ('Konseling sedang', 'Penyusunan HPP sedang') WHERE l.nama_layanan = 'Konsultasi Psikologi Umum';
+UPDATE layanan SET jenis_layanan = 'Tes', id_template = NULL WHERE nama_layanan = 'Psikotes Umum';
+DELETE FROM layanan_fee WHERE id_layanan IN (SELECT id_layanan FROM (SELECT id_layanan FROM layanan WHERE jenis_layanan = 'Tes') x);
+
 INSERT INTO `sequelize_meta` (`name`) VALUES ('20261009000001-initial-schema.js'),('20261009000002-ulasan.js'),
 ('20261010000001-booking-pembayaran-privasi.js'),('20261010000002-login-google.js'),
-('20261026000001-foto-psikolog.js'),('20261203000001-alur-tes-konsultasi.js');
+('20261026000001-foto-psikolog.js'),('20261203000001-alur-tes-konsultasi.js'),('20261203000002-data-layanan-tes.js');
 INSERT INTO `sequelize_data` (`name`) VALUES ('20261009000001-master-data.js');
 
 SET FOREIGN_KEY_CHECKS = 1;

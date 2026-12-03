@@ -19,24 +19,15 @@ import { rupiah } from '@/lib/format';
 import { pickFields } from '@/lib/form-defs';
 import { LAYANAN } from '@/lib/form-defs-admin';
 
-function TarifFee({ layanan, onSaved }) {
-  const toast = useToast();
+/** Komponen tarif fee psikolog (hanya layanan Konsultasi). Disimpan bersama data layanan dengan satu tombol. */
+function TarifFee({ rows, setRows }) {
   const [kategori, setKategori] = useState([]);
-  const [rows, setRows] = useState(() => (layanan.tarifFee || []).map((t) => ({ id_kategori_fee: String(t.id_kategori_fee), nominal: Number(t.nominal) })));
-  const [saving, setSaving] = useState(false);
   useEffect(() => { api.get('/admin/kategori-fee', { is_active: 'true' }).then((r) => setKategori(r.data)).catch(() => {}); }, []);
   const total = useMemo(() => rows.reduce((a, r) => a + (Number(r.nominal) || 0), 0), [rows]);
-  const simpan = async () => {
-    setSaving(true);
-    try {
-      await api.put(`/admin/layanan/${layanan.id_layanan}/fee`, { items: rows.filter((r) => r.id_kategori_fee).map((r) => ({ id_kategori_fee: Number(r.id_kategori_fee), nominal: Number(r.nominal) || 0 })) });
-      toast('Tarif fee tersimpan'); onSaved();
-    } catch (e) { toast(e.message, 'error'); } finally { setSaving(false); }
-  };
   return (
     <Panel title="Tarif fee psikolog" action={<span className="text-sm text-ink-soft">Total per sesi <span className="font-semibold text-ink tabular">{rupiah(total)}</span></span>}>
       <div className="space-y-3 px-5 py-4">
-        <p className="text-[13px] text-ink-faint">Fee dibuat otomatis untuk psikolog saat sesi layanan ini ditandai selesai.</p>
+        <p className="text-[13px] text-ink-faint">Fee dibuat otomatis untuk psikolog saat sesi layanan ini ditandai selesai. Disimpan bersama tombol simpan layanan.</p>
         {rows.map((r, i) => (
           <div key={i} className="flex items-end gap-2">
             <Select className="flex-1" label={i === 0 ? 'Komponen' : undefined} value={r.id_kategori_fee} placeholder="Pilih kategori"
@@ -47,10 +38,7 @@ function TarifFee({ layanan, onSaved }) {
             <button type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))} className="mb-1 rounded-control p-2 text-danger hover:bg-danger-tint" aria-label="Hapus komponen"><Trash2 className="h-4 w-4" /></button>
           </div>
         ))}
-        <div className="flex flex-wrap justify-between gap-2 pt-1">
-          <Button variant="ghost" size="sm" onClick={() => setRows([...rows, { id_kategori_fee: '', nominal: 0 }])}><Plus className="h-4 w-4" />Tambah komponen</Button>
-          <Button size="sm" loading={saving} onClick={simpan}>Simpan tarif fee</Button>
-        </div>
+        <Button variant="ghost" size="sm" onClick={() => setRows([...rows, { id_kategori_fee: '', nominal: 0 }])}><Plus className="h-4 w-4" />Tambah komponen</Button>
       </div>
     </Panel>
   );
@@ -65,11 +53,13 @@ export default function FormLayananPage({ params }) {
   const [templates, setTemplates] = useState([]);
   const [error, setError] = useState(null);
   const [hapus, setHapus] = useState(false);
+  const [feeRows, setFeeRows] = useState([]);
   const f = useFormSubmit(data || {});
 
   const load = () => api.get(`/admin/layanan/${id}`).then((r) => {
     const d = { ...r.data, harga: Number(r.data.harga), id_template: r.data.id_template ? String(r.data.id_template) : '' };
     setData(d); f.setValue(d);
+    setFeeRows((r.data.tarifFee || []).map((t) => ({ id_kategori_fee: String(t.id_kategori_fee), nominal: Number(t.nominal) })));
   }).catch((e) => setError(e.message));
   useEffect(() => {
     api.get('/admin/template-laporan').then((r) => setTemplates(r.data.filter((t) => t.is_active))).catch(() => {});
@@ -83,10 +73,16 @@ export default function FormLayananPage({ params }) {
   const simpan = async (e) => {
     e.preventDefault();
     const body = pickFields(sections, f.value);
-    body.id_template = body.id_template ? Number(body.id_template) : null;
-    const r = await f.submit(() => (baru ? api.post('/admin/layanan', body) : api.put(`/admin/layanan/${id}`, body)), 'Layanan tersimpan');
-    if (r && baru) router.replace(`/admin/layanan/${r.data.id_layanan}`);
-    else if (r) load();
+    const tes = body.jenis_layanan === 'Tes';
+    body.id_template = !tes && body.id_template ? Number(body.id_template) : null;
+    const r = await f.submit(async () => {
+      const res = baru ? await api.post('/admin/layanan', body) : await api.put(`/admin/layanan/${id}`, body);
+      // Layanan Tes tidak memakai psikolog sehingga tidak punya tarif fee
+      const items = tes ? [] : feeRows.filter((x) => x.id_kategori_fee).map((x) => ({ id_kategori_fee: Number(x.id_kategori_fee), nominal: Number(x.nominal) || 0 }));
+      if (!baru || items.length) await api.put(`/admin/layanan/${res.data.id_layanan}/fee`, { items });
+      return res;
+    }, baru ? 'Layanan ditambahkan' : 'Perubahan layanan tersimpan');
+    if (r) router.push('/admin/layanan');
   };
 
   return (
@@ -98,7 +94,9 @@ export default function FormLayananPage({ params }) {
           <DynamicForm sections={sections} value={f.value} onChange={f.setValue} errors={f.errors} />
           <SaveBar saving={f.saving} label={baru ? 'Buat layanan' : 'Simpan perubahan'} />
         </form>
-        {!baru ? <TarifFee key={data.updated_at} layanan={data} onSaved={load} /> : <p className="text-sm text-ink-faint">Tarif fee psikolog dapat diatur setelah layanan dibuat.</p>}
+        {f.value.jenis_layanan === 'Tes'
+          ? <p className="text-sm text-ink-faint">Layanan tes asesmen tidak memakai psikolog, sehingga tidak ada tarif fee.</p>
+          : <TarifFee rows={feeRows} setRows={setFeeRows} />}
       </div>
       <ConfirmDialog open={hapus} onClose={() => setHapus(false)} title="Hapus layanan?" variant="danger" confirmLabel="Hapus"
         onConfirm={async () => { try { const r = await api.del(`/admin/layanan/${id}`); toast(r.message); router.replace('/admin/layanan'); } catch (e) { toast(e.message, 'error'); setHapus(false); } }}>

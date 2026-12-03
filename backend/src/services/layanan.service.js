@@ -63,6 +63,10 @@ async function create(data) {
 async function update(id, data) {
   const l = await Layanan.findByPk(id);
   if (!l) throw AppError.notFound('Layanan tidak ditemukan');
+  // Alur pesanan (Tes/Konsultasi) dikunci setelah layanan pernah dipesan agar data pesanan lama tetap konsisten
+  if (data.jenis_layanan && data.jenis_layanan !== l.jenis_layanan && await SesiAsesmen.count({ where: { id_layanan: id } })) {
+    throw AppError.conflict('Jenis layanan tidak dapat diubah karena layanan ini sudah pernah dipesan. Buat layanan baru bila perlu.');
+  }
   await assertTemplate(data.id_template);
   await l.update(pick(data, FIELDS));
   return getAdmin(id);

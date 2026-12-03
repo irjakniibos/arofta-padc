@@ -19,18 +19,19 @@ export const PROFIL_PSIKOLOG = [
 ];
 
 
+const konsultasi = (v) => v.jenis_layanan !== 'Tes';
+
 export const LAYANAN = (templates = []) => [
   { judul: 'Data layanan', fields: [
     { name: 'nama_layanan', label: 'Nama layanan', required: true, max: 150 },
     { name: 'jenis_layanan', label: 'Jenis layanan', type: 'select', required: true, options: [
-      { value: 'Konsultasi', label: 'Konsultasi (pilih jadwal dan psikolog)' }, { value: 'Tes', label: 'Tes asesmen (link dan kode token dikirim via WhatsApp)' }],
-      hint: 'Tes tidak memakai jadwal, psikolog, maupun template laporan.' },
+      { value: 'Tes', label: 'Tes asesmen' }, { value: 'Konsultasi', label: 'Konsultasi' }] },
     { name: 'kategori', label: 'Kategori', type: 'select', required: true, options: ['Anak dan Remaja', 'Industri', 'Masyarakat Umum'] },
     { name: 'harga', label: 'Harga (Rp)', type: 'number', required: true },
-    { name: 'durasi_menit', label: 'Durasi (menit)', type: 'number', min: 15, maxValue: 600 },
+    { name: 'durasi_menit', label: 'Durasi (menit)', type: 'number', min: 15, maxValue: 600, showIf: konsultasi },
     { name: 'jenis_intake', label: 'Formulir yang wajib diisi klien', type: 'select', options: [
       { value: 'Dewasa', label: 'Formulir identitas klien (dewasa)' }, { value: 'Anak', label: 'Formulir riwayat anak' }, { value: 'Tidak Ada', label: 'Tidak ada' }] },
-    { name: 'id_template', label: 'Template laporan hasil', type: 'select', options: templates.map((t) => ({ value: String(t.id_template), label: t.nama_template })), hint: 'Kosongkan untuk layanan tanpa laporan tertulis (mis. konseling)' },
+    { name: 'id_template', label: 'Template laporan hasil', type: 'select', options: templates.map((t) => ({ value: String(t.id_template), label: t.nama_template })), hint: 'Kosongkan untuk layanan tanpa laporan tertulis (mis. konseling)', showIf: konsultasi },
     { name: 'deskripsi', label: 'Deskripsi', type: 'textarea', rows: 3, max: 3000 },
     { name: 'is_active', label: 'Aktif (tampil dan dapat dipesan klien)', type: 'bool', wide: true },
   ] },

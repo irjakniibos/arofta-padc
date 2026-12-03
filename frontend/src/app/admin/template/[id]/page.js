@@ -179,7 +179,7 @@ export default function TemplateDetailPage({ params }) {
   const simpan = async (e) => {
     e.preventDefault();
     const r = await f.submit(() => api.put(`/admin/template-laporan/${id}`, pickFields(TEMPLATE_META(false), f.value)), 'Template tersimpan');
-    if (r) { setTpl(r.data); f.setValue(r.data); }
+    if (r) router.push('/admin/template');
   };
   return (
     <>

@@ -17,6 +17,7 @@ import Alert from '@/components/ui/Alert';
 import Spinner from '@/components/ui/Spinner';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { Select, Textarea, Checkbox } from '@/components/ui/Field';
+import PanduanPemesanan from '@/components/klien/PanduanPemesanan';
 import { Loading } from '@/components/ui/DataState';
 import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
@@ -68,6 +69,8 @@ export default function FormBooking() {
   const [file, setFile] = useState(null);
   const [fileError, setFileError] = useState(null);
   const [setuju, setSetuju] = useState(false);
+  // Wajib dicentang setiap kali memesan (tidak disimpan)
+  const [bacaPanduan, setBacaPanduan] = useState(false);
   const [konfirmasi, setKonfirmasi] = useState(false);
   const [lembaga, setLembaga] = useState({});
   const [error, setError] = useState(null);
@@ -119,7 +122,7 @@ export default function FormBooking() {
 
   const profilDipilih = profil.find((p) => String(p.id_klien) === pilihan.id_klien);
   const fileOk = !konsultasi || !terkaitTes || (file && !fileError);
-  const siap = lay && pilihan.id_klien && (!konsultasi || slot) && fileOk && setuju;
+  const siap = lay && pilihan.id_klien && (!konsultasi || slot) && fileOk && setuju && bacaPanduan;
   const waMendesak = tautanWa(lembaga.kontak_whatsapp, 'Halo AROFTA PADC, saya membutuhkan layanan psikologi secepatnya (hari ini). Mohon informasi jadwal yang tersedia.');
   const luarJamKerja = diLuarJamKerja();
 
@@ -175,7 +178,15 @@ export default function FormBooking() {
       </Alert>
       <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
-          <Langkah no={1} judul="Jenis layanan" selesai={!!jenis}>
+          <Langkah no={1} judul="Panduan pemesanan" selesai={bacaPanduan}>
+            <PanduanPemesanan />
+            <Checkbox className="mt-6 border-t border-line pt-4" checked={bacaPanduan} onChange={(e) => setBacaPanduan(e.target.checked)}>
+              Saya sudah membaca panduan pemesanan di atas.
+            </Checkbox>
+          </Langkah>
+
+          {bacaPanduan && (
+          <Langkah no={2} judul="Jenis layanan" selesai={!!jenis}>
             <div role="radiogroup" className="grid gap-3 sm:grid-cols-2">
               {JENIS.map((j) => (
                 <button key={j.value} type="button" role="radio" aria-checked={jenis === j.value} onClick={() => gantiJenis(j.value)}
@@ -186,9 +197,10 @@ export default function FormBooking() {
               ))}
             </div>
           </Langkah>
+          )}
 
-          {jenis && (
-            <Langkah no={2} judul={konsultasi ? 'Layanan konsultasi dan profil' : 'Tes dan profil'} selesai={!!lay && !!pilihan.id_klien}>
+          {bacaPanduan && jenis && (
+            <Langkah no={3} judul={konsultasi ? 'Layanan konsultasi dan profil' : 'Tes dan profil'} selesai={!!lay && !!pilihan.id_klien}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Select label={konsultasi ? 'Layanan konsultasi' : 'Tes'} required value={pilihan.id_layanan} placeholder="Pilih layanan"
                   options={daftarLayanan.map((l) => ({ value: String(l.id_layanan), label: `${l.nama_layanan} (${rupiah(l.harga)})` }))}
@@ -199,7 +211,7 @@ export default function FormBooking() {
               </div>
               {lay && <p className="mt-3 text-sm text-ink-soft">{lay.deskripsi}{konsultasi ? ` Durasi ${durasi(60)}.` : lay.durasi_menit ? ` Perkiraan waktu pengerjaan ${durasi(lay.durasi_menit)}.` : ''}</p>}
               <p className="mt-3 text-[13px] text-ink-faint">
-                Formulir data diri{profilDipilih?.hubungan_akun === 'Anak' ? ' dan riwayat anak (bagian A dan B)' : ' dan data keluarga (bagian A)'} wajib lengkap sebelum memesan, termasuk nomor WhatsApp Anda.{' '}
+                Formulir data diri{profilDipilih?.hubungan_akun === 'Anak' ? ', data anak, dan data orang tua' : ' dan data keluarga'} wajib lengkap sebelum memesan, termasuk nomor WhatsApp Anda.{' '}
                 {pilihan.id_klien && <Link className="font-semibold text-violet-deep underline" href={`/klien/profil/${pilihan.id_klien}`}>Periksa formulir</Link>}
               </p>
               {formKurang && (
@@ -211,8 +223,8 @@ export default function FormBooking() {
             </Langkah>
           )}
 
-          {konsultasi && (
-            <Langkah no={3} judul="Jadwal dan psikolog" selesai={!!slot}>
+          {bacaPanduan && konsultasi && (
+            <Langkah no={4} judul="Jadwal dan psikolog" selesai={!!slot}>
               <fieldset className="mb-5">
                 <legend className="mb-2 text-sm font-medium">Jenis sesi</legend>
                 <div className="flex flex-wrap gap-2">
@@ -259,8 +271,8 @@ export default function FormBooking() {
             </Langkah>
           )}
 
-          {konsultasi && (
-            <Langkah no={4} judul="Hasil tes asesmen" selesai={terkaitTes ? !!file && !fileError : true}>
+          {bacaPanduan && konsultasi && (
+            <Langkah no={5} judul="Hasil tes asesmen" selesai={terkaitTes ? !!file && !fileError : true}>
               <Checkbox checked={terkaitTes} onChange={(e) => { setTerkaitTes(e.target.checked); if (!e.target.checked) { setFile(null); setFileError(null); } }}>
                 Konsultasi ini terkait hasil tes asesmen yang sudah saya kerjakan
               </Checkbox>
@@ -277,8 +289,8 @@ export default function FormBooking() {
             </Langkah>
           )}
 
-          {jenis && (
-            <Langkah no={konsultasi ? 5 : 3} judul={konsultasi ? 'Catatan untuk psikolog (opsional)' : 'Catatan untuk admin (opsional)'}>
+          {bacaPanduan && jenis && (
+            <Langkah no={konsultasi ? 6 : 4} judul={konsultasi ? 'Catatan untuk psikolog (opsional)' : 'Catatan untuk admin (opsional)'}>
               <Textarea label={konsultasi ? 'Hal yang perlu diketahui psikolog sebelum sesi' : 'Keperluan tes atau hal lain yang perlu diketahui admin'} maxLength={1000} rows={3}
                 value={pilihan.catatan_klien} onChange={(e) => setPilihan({ ...pilihan, catatan_klien: e.target.value })} />
             </Langkah>

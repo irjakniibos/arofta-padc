@@ -14,12 +14,12 @@ const DESKRIPSI_KATEGORI = {
 };
 
 const ALUR = [
-  ['Buat akun', 'Daftar dengan email. Orang tua dapat menambahkan profil anak di akun yang sama.'],
-  ['Isi formulir data diri', 'Formulir identitas atau riwayat anak membantu psikolog mempersiapkan pemeriksaan.'],
-  ['Pilih jadwal dan psikolog', 'Lihat tanggal yang masih tersedia, lalu pilih sesi daring atau tatap muka.'],
-  ['Transfer dan kirim bukti', 'Bayar melalui transfer bank, unggah bukti di formulir yang disediakan, lalu konfirmasi.'],
-  ['Ikuti sesi', 'Tautan sesi daring atau lokasi ruangan dikirim ke email dan dashboard sebelum jadwal.'],
-  ['Unduh laporan', 'Laporan hasil pemeriksaan dalam format PDF tersedia di dashboard setelah diselesaikan psikolog.'],
+  ['Buat akun', 'Daftar dengan email atau akun Google. Orang tua dapat menambahkan profil anak di akun yang sama.'],
+  ['Lengkapi formulir', 'Isi data diri dan data keluarga. Untuk anak, isi juga data anak, orang tua, dan saudara.'],
+  ['Pilih tes atau konsultasi', 'Tes asesmen dikerjakan daring. Untuk konsultasi, pilih jadwal per jam dan psikolog.'],
+  ['Konfirmasi lewat WhatsApp', 'Setelah memesan, kirim pesan ke admin. Admin memberikan nomor rekening, lalu Anda kirim bukti transfer.'],
+  ['Ikuti tes atau sesi', 'Link tes dan kode token, tautan Zoom, atau lokasi sesi dikirim admin melalui WhatsApp.'],
+  ['Unduh laporan', 'Untuk konsultasi yang menyertakan laporan, laporan PDF tersedia di dashboard setelah diselesaikan psikolog.'],
 ];
 
 export default async function BerandaPage() {
@@ -96,8 +96,9 @@ export default async function BerandaPage() {
               </li>
             ))}
           </ol>
-          <div className="mt-10">
+          <div className="mt-10 flex flex-wrap gap-3">
             <Button href="/daftar">Buat akun</Button>
+            <Button href="/panduan-pemesanan" variant="secondary">Baca panduan lengkap</Button>
           </div>
         </div>
       </section>

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import PageHeader from '@/components/layout/PageHeader';
@@ -19,15 +18,14 @@ import { pickFields } from '@/lib/form-defs';
 import { TEMPLATE_META } from '@/lib/form-defs-admin';
 
 export default function TemplateListPage() {
-  const router = useRouter();
   const { data, error, loading, reload } = useApi('/admin/template-laporan');
   const [baru, setBaru] = useState(false);
   const f = useFormSubmit({ skala_min: 1, skala_max: 5, is_active: true });
   
   const simpan = async (e) => {
     e.preventDefault();
-    const r = await f.submit(() => api.post('/admin/template-laporan', pickFields(TEMPLATE_META(true), f.value)), 'Template dibuat');
-    if (r) router.push(`/admin/template/${r.data.id_template}`);
+    const r = await f.submit(() => api.post('/admin/template-laporan', pickFields(TEMPLATE_META(true), f.value)), 'Template dibuat. Tambahkan aspek dan file Word lewat Lihat detail');
+    if (r) { setBaru(false); f.setValue({ skala_min: 1, skala_max: 5, is_active: true }); reload(); }
   };
   
   return (
