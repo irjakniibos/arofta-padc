@@ -45,7 +45,7 @@ export default function ProfilEditor({ data, apiBase, tabAwal = 'data', onSaved,
         <>
           <Alert type="info" className="mb-4">
             {staf ? 'Salin isian dari formulir kertas yang diisi klien. ' : ''}
-            Wajib diisi untuk layanan dewasa (psikotes umum, minat bakat, rekrutmen, konseling). Centang pernyataan di bagian akhir agar
+            Diisi untuk layanan dewasa (psikotes umum, minat bakat, rekrutmen, konseling). Centang pernyataan di bagian akhir agar
             {staf ? ' formulir dianggap lengkap.' : ' dapat memesan layanan.'}
           </Alert>
           <FormSection sections={INTAKE_DEWASA} initial={data.intakeDewasa} label="Simpan formulir" onReload={onSaved} save={simpan(`${apiBase}/intake-dewasa`)} />

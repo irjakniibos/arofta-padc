@@ -1,7 +1,7 @@
 /**
- * Definisi formulir mengikuti formulir kertas AROFTA PADC:
- * Form Identitas Klien, Informasi Riwayat Anak, dan Formulir Asesmen & Catatan Konseling (SOAP).
- * Nama field sama persis dengan kolom database backend.
+- Definisi formulir mengikuti formulir kertas AROFTA PADC:
+- Form Identitas Klien, Informasi Riwayat Anak, dan Formulir Asesmen & Catatan Konseling (SOAP).
+- Nama field sama persis dengan kolom database backend.
  */
 
 const JK = ['Laki-laki', 'Perempuan'];
@@ -20,8 +20,8 @@ export const PROFIL_KLIEN = [
       { name: 'alamat_rumah', label: 'Alamat rumah', required: wajibDewasa, type: 'textarea', rows: 2, max: 500 },
       { name: 'no_hp', label: 'Nomor telepon / HP', required: wajibDewasa, type: 'tel', max: 16, placeholder: '081234567890' },
       { name: 'agama', label: 'Agama / kepercayaan', required: wajibDewasa, max: 50 },
-      { name: 'kewarganegaraan', label: 'Kewarganegaraan', max: 50 },
-      { name: 'suku_bangsa', label: 'Suku bangsa', max: 50 },
+      { name: 'kewarganegaraan', label: 'Kewarganegaraan', required: wajibDewasa, max: 50 },
+      { name: 'suku_bangsa', label: 'Suku bangsa', required: wajibDewasa, max: 50 },
       { name: 'pendidikan_terakhir', label: 'Pendidikan terakhir', required: wajibDewasa, max: 100 },
       { name: 'pekerjaan', label: 'Pekerjaan', required: wajibDewasa, max: 100 },
       { name: 'status_pernikahan', label: 'Status pernikahan', required: wajibDewasa, type: 'select', options: ['Belum Menikah', 'Menikah', 'Bercerai', 'Janda', 'Duda'] },
@@ -34,26 +34,26 @@ export const INTAKE_DEWASA = [
   {
     judul: 'Kegiatan lainnya',
     fields: [
-      { name: 'kegemaran_hobi', label: 'Kegemaran / hobi', required: true, type: 'textarea', rows: 2 },
+      { name: 'kegemaran_hobi', label: 'Kegemaran / hobi', type: 'textarea', rows: 2 },
       { name: 'kursus_pelatihan_keahlian', label: 'Kursus / pelatihan / keahlian', type: 'textarea', rows: 2 },
     ],
   },
   {
     judul: 'Keterangan lain',
     fields: [
-      { name: 'kelebihan', label: 'Kelebihan yang dimiliki', required: true, type: 'textarea', hint: 'Tulis satu poin per baris', wide: false },
-      { name: 'kekurangan', label: 'Kekurangan yang dimiliki', required: true, type: 'textarea', hint: 'Tulis satu poin per baris', wide: false },
-      { name: 'keluhan_saat_ini', label: 'Keluhan yang dihadapi saat ini', required: true, type: 'textarea' },
-      { name: 'harapan_pemeriksaan', label: 'Harapan setelah melakukan pemeriksaan psikologi', required: true, type: 'textarea' },
+      { name: 'kelebihan', label: 'Kelebihan yang dimiliki', type: 'textarea', hint: 'Tulis satu poin per baris', wide: false },
+      { name: 'kekurangan', label: 'Kekurangan yang dimiliki', type: 'textarea', hint: 'Tulis satu poin per baris', wide: false },
+      { name: 'keluhan_saat_ini', label: 'Keluhan yang dihadapi saat ini', type: 'textarea' },
+      { name: 'harapan_pemeriksaan', label: 'Harapan setelah melakukan pemeriksaan psikologi', type: 'textarea' },
     ],
   },
   {
     judul: 'Riwayat kesehatan',
     fields: [
       { name: 'pernah_sakit_berat', label: 'Pernah menderita penyakit berat hingga dirawat di rumah sakit atau sakit yang lama sembuh', type: 'bool', wide: true },
-      { name: 'sakit_tahun', label: 'Tahun', required: true, max: 10, showIf: (v) => v.pernah_sakit_berat },
+      { name: 'sakit_tahun', label: 'Tahun', max: 10, showIf: (v) => v.pernah_sakit_berat },
       { name: 'sakit_lama', label: 'Berapa lama', max: 50, showIf: (v) => v.pernah_sakit_berat },
-      { name: 'sakit_diagnosa', label: 'Diagnosa', required: true, max: 255, showIf: (v) => v.pernah_sakit_berat },
+      { name: 'sakit_diagnosa', label: 'Diagnosa', max: 255, showIf: (v) => v.pernah_sakit_berat },
       { name: 'sakit_dirawat_di', label: 'Dirawat di mana', max: 150, showIf: (v) => v.pernah_sakit_berat },
     ],
   },
@@ -61,9 +61,9 @@ export const INTAKE_DEWASA = [
     judul: 'Pemeriksaan psikologis sebelumnya',
     fields: [
       { name: 'pernah_psikotes', label: 'Pernah mengikuti pemeriksaan psikologis sebelumnya', type: 'bool', wide: true },
-      { name: 'psikotes_tahun', label: 'Tahun', required: true, max: 10, showIf: (v) => v.pernah_psikotes },
+      { name: 'psikotes_tahun', label: 'Tahun', max: 10, showIf: (v) => v.pernah_psikotes },
       { name: 'psikotes_tempat', label: 'Di mana', max: 150, showIf: (v) => v.pernah_psikotes },
-      { name: 'psikotes_keperluan', label: 'Untuk keperluan', required: true, max: 255, showIf: (v) => v.pernah_psikotes },
+      { name: 'psikotes_keperluan', label: 'Untuk keperluan', max: 255, showIf: (v) => v.pernah_psikotes },
     ],
   },
   {
@@ -78,10 +78,10 @@ export const INTAKE_ANAK = [
   {
     judul: 'Sekolah dan kesehatan',
     fields: [
-      { name: 'nama_sekolah', label: 'Nama sekolah', max: 150 },
-      { name: 'kelas', label: 'Kelas', max: 50 },
-      { name: 'berat_badan_kg', label: 'Berat badan saat ini (kg)', required: true, type: 'number', step: '0.1' },
-      { name: 'tinggi_badan_cm', label: 'Tinggi badan saat ini (cm)', required: true, type: 'number', step: '0.1' },
+      { name: 'nama_sekolah', label: 'Nama sekolah', required: true, max: 150 },
+      { name: 'kelas', label: 'Kelas', required: true, max: 50 },
+      { name: 'berat_badan_kg', label: 'Berat badan saat ini (kg)', type: 'number', step: '0.1' },
+      { name: 'tinggi_badan_cm', label: 'Tinggi badan saat ini (cm)', type: 'number', step: '0.1' },
       { name: 'penyakit_pernah_diderita', label: 'Penyakit yang pernah diderita', type: 'textarea', rows: 2, wide: false },
       { name: 'lama_menderita_penyakit', label: 'Lama menderita penyakit', max: 100 },
       { name: 'gangguan_perkembangan_lain', label: 'Gangguan perkembangan lain', type: 'textarea', rows: 2 },
@@ -90,15 +90,15 @@ export const INTAKE_ANAK = [
   {
     judul: 'Riwayat kehamilan dan kelahiran',
     fields: [
-      { name: 'kelahiran.keguguran_sebelumnya', label: 'Mengalami keguguran sebelumnya', required: true, type: 'select', options: YT },
-      { name: 'kelahiran.anak_diinginkan', label: 'Tergolong anak yang diinginkan', required: true, type: 'select', options: ['Ya', 'Tidak', 'Tidak Tahu'] },
+      { name: 'kelahiran.keguguran_sebelumnya', label: 'Mengalami keguguran sebelumnya', type: 'select', options: YT },
+      { name: 'kelahiran.anak_diinginkan', label: 'Tergolong anak yang diinginkan', type: 'select', options: ['Ya', 'Tidak', 'Tidak Tahu'] },
       { name: 'kelahiran.perasaan_waktu_hamil', label: 'Perasaan waktu hamil', type: 'textarea', rows: 2 },
       { name: 'kelahiran.umur_kandungan', label: 'Umur kandungan', max: 50 },
-      { name: 'kelahiran.proses_kelahiran', label: 'Saat kelahiran', required: true, type: 'select', options: ['Normal', 'Caesar', 'Mudah', 'Sulit', 'Butuh bantuan'] },
+      { name: 'kelahiran.proses_kelahiran', label: 'Saat kelahiran', type: 'select', options: ['Normal', 'Caesar', 'Mudah', 'Sulit', 'Butuh bantuan'] },
       { name: 'kelahiran.skor_apgar', label: 'Skor Apgar', max: 20 },
       { name: 'kelahiran.tempat_melahirkan', label: 'Tempat melahirkan', max: 150 },
       { name: 'kelahiran.ditolong_oleh', label: 'Ditolong oleh', max: 100 },
-      { name: 'kelahiran.berat_lahir_kg', label: 'Berat badan bayi (kg)', required: true, type: 'number', step: '0.01' },
+      { name: 'kelahiran.berat_lahir_kg', label: 'Berat badan bayi (kg)', type: 'number', step: '0.01' },
       { name: 'kelahiran.panjang_lahir_cm', label: 'Panjang badan bayi (cm)', type: 'number', step: '0.1' },
     ],
   },
@@ -109,7 +109,7 @@ export const INTAKE_ANAK = [
       { name: 'kelahiran.makanan_tambahan_usia', label: 'Mulai makanan tambahan pada usia', max: 50 },
       { name: 'kelahiran.susu_formula_mulai', label: 'Mulai minum susu formula', max: 50 },
       { name: 'kelahiran.susu_formula_hingga', label: 'Susu formula hingga', max: 50 },
-      { name: 'kelahiran.kualitas_makanan', label: 'Kualitas makanan', required: true, type: 'select', options: ['Baik', 'Cukup', 'Kurang'] },
+      { name: 'kelahiran.kualitas_makanan', label: 'Kualitas makanan', type: 'select', options: ['Baik', 'Cukup', 'Kurang'] },
       { name: 'kelahiran.kesukaran_makan', label: 'Kesukaran pemberian makanan', type: 'textarea', rows: 2 },
     ],
   },
@@ -130,10 +130,10 @@ export const INTAKE_ANAK = [
     fields: [
       { name: 'perkembangan.telungkup_bulan', label: 'Telungkup', max: 20 },
       { name: 'perkembangan.merangkak_bulan', label: 'Merangkak', max: 20 },
-      { name: 'perkembangan.duduk_bulan', label: 'Duduk', required: true, max: 20 },
+      { name: 'perkembangan.duduk_bulan', label: 'Duduk', max: 20 },
       { name: 'perkembangan.berdiri_bulan', label: 'Berdiri', max: 20 },
-      { name: 'perkembangan.berjalan_bulan', label: 'Berjalan', required: true, max: 20 },
-      { name: 'perkembangan.kata_pertama_bulan', label: 'Berbicara kata-kata pertama', required: true, max: 20 },
+      { name: 'perkembangan.berjalan_bulan', label: 'Berjalan', max: 20 },
+      { name: 'perkembangan.kata_pertama_bulan', label: 'Berbicara kata-kata pertama', max: 20 },
       { name: 'perkembangan.kalimat_lengkap_bulan', label: 'Berbicara kalimat lengkap', max: 20 },
       { name: 'perkembangan.kesulitan_gerak', label: 'Kesulitan dalam gerak', type: 'textarea', rows: 2, wide: false },
       { name: 'perkembangan.kesulitan_bahasa', label: 'Kesulitan dalam berbahasa', type: 'textarea', rows: 2, wide: false },
@@ -143,7 +143,7 @@ export const INTAKE_ANAK = [
     judul: 'Faktor sosial dan personal',
     fields: [
       { name: 'pendidikan_sosial.hubungan_dengan_saudara', label: 'Hubungan dengan saudara', type: 'textarea', rows: 2, wide: false },
-      { name: 'pendidikan_sosial.hubungan_dengan_teman', label: 'Hubungan dengan teman', required: true, type: 'textarea', rows: 2, wide: false },
+      { name: 'pendidikan_sosial.hubungan_dengan_teman', label: 'Hubungan dengan teman', type: 'textarea', rows: 2, wide: false },
       { name: 'pendidikan_sosial.hobi', label: 'Hobi', type: 'textarea', rows: 2, wide: false },
       { name: 'pendidikan_sosial.minat', label: 'Minat', type: 'textarea', rows: 2, wide: false },
       { name: 'pendidikan_sosial.aktivitas_rekreasi', label: 'Aktivitas rekreasi', type: 'textarea', rows: 2, wide: false },
@@ -158,8 +158,8 @@ export const INTAKE_ANAK = [
     fields: [
       { name: 'pendidikan_sosial.masuk_tk_umur', label: 'Masuk taman kanak-kanak umur (tahun)', max: 20 },
       { name: 'pendidikan_sosial.masuk_sd_umur', label: 'Masuk SD umur (tahun)', max: 20 },
-      { name: 'pendidikan_sosial.pernah_tinggal_kelas', label: 'Pernah tinggal kelas', required: true, type: 'select', options: YT },
-      { name: 'pendidikan_sosial.tinggal_di_kelas', label: 'Di kelas', required: true, max: 20, showIf: (v) => v.pendidikan_sosial?.pernah_tinggal_kelas === 'Ya' },
+      { name: 'pendidikan_sosial.pernah_tinggal_kelas', label: 'Pernah tinggal kelas', type: 'select', options: YT },
+      { name: 'pendidikan_sosial.tinggal_di_kelas', label: 'Di kelas', max: 20, showIf: (v) => v.pendidikan_sosial?.pernah_tinggal_kelas === 'Ya' },
       { name: 'pendidikan_sosial.kesulitan_membaca', label: 'Kesulitan dalam membaca', type: 'textarea', rows: 2, wide: false },
       { name: 'pendidikan_sosial.kesulitan_menulis', label: 'Kesulitan dalam menulis', type: 'textarea', rows: 2, wide: false },
       { name: 'pendidikan_sosial.kesulitan_berhitung', label: 'Kesulitan dalam berhitung', type: 'textarea', rows: 2, wide: false },
@@ -180,16 +180,16 @@ export const KELUARGA = [
     judul: 'Anggota keluarga',
     fields: [
       { name: 'kategori', label: 'Hubungan', type: 'select', required: true, options: KELUARGA_KATEGORI.map((k) => ({ value: k, label: KELUARGA_LABEL[k] })) },
-      { name: 'status_hubungan', label: 'Status', type: 'select', options: ['Kandung', 'Tiri', 'Angkat'] },
+      { name: 'status_hubungan', label: 'Status', type: 'select', required: true, options: ['Kandung', 'Tiri', 'Angkat'] },
       { name: 'nama', label: 'Nama', required: true, max: 150 },
-      { name: 'jenis_kelamin', label: 'Jenis kelamin', type: 'select', options: JK },
-      { name: 'usia', label: 'Usia', max: 20 },
-      { name: 'tempat_tanggal_lahir', label: 'Tempat, tanggal lahir', max: 150 },
-      { name: 'agama', label: 'Agama', max: 50 },
-      { name: 'pendidikan', label: 'Pendidikan', max: 100 },
-      { name: 'pekerjaan', label: 'Pekerjaan', max: 100 },
-      { name: 'keterangan', label: 'Keterangan', max: 255 },
-      { name: 'alamat', label: 'Alamat', type: 'textarea', rows: 2, max: 500 },
+      { name: 'jenis_kelamin', label: 'Jenis kelamin', type: 'select', required: true, options: JK },
+      { name: 'usia', label: 'Usia', required: true, max: 20 },
+      { name: 'tempat_tanggal_lahir', label: 'Tempat, tanggal lahir', required: true, max: 150 },
+      { name: 'agama', label: 'Agama', required: true, max: 50 },
+      { name: 'pendidikan', label: 'Pendidikan', required: true, max: 100 },
+      { name: 'pekerjaan', label: 'Pekerjaan', required: true, max: 100 },
+      { name: 'keterangan', label: 'Keterangan', required: true, max: 255 },
+      { name: 'alamat', label: 'Alamat', type: 'textarea', required: true, rows: 2, max: 500 },
       { name: 'masih_hidup', label: 'Masih hidup', type: 'bool', hint: 'Jika sudah meninggal, isi pendidikan dan pekerjaan semasa hidup', wide: true },
     ],
   },
