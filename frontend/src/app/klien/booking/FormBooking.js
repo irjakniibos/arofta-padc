@@ -192,7 +192,7 @@ export default function FormBooking() {
       <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           <Langkah no={1} judul="Panduan pemesanan" selesai={bacaPanduan}>
-            <PanduanPemesanan />
+            <PanduanPemesanan batasJam={lembaga.batas_booking_jam} />
             <Checkbox className="mt-6 border-t border-line pt-4" checked={bacaPanduan} onChange={(e) => setBacaPanduan(e.target.checked)}>
               Saya sudah membaca panduan pemesanan di atas.
             </Checkbox>

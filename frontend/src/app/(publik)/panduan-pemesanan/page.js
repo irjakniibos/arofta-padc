@@ -1,9 +1,11 @@
 import Button from '@/components/ui/Button';
+import { serverGet } from '@/lib/server-api';
 import PanduanPemesanan from '@/components/klien/PanduanPemesanan';
 
 export const metadata = { title: 'Panduan pemesanan' };
 
-export default function PanduanPemesananPage() {
+export default async function PanduanPemesananPage() {
+  const info = await serverGet('/info-lembaga', { revalidate: 300, fallback: {} });
   return (
     <div className="mx-auto max-w-5xl px-5 py-14">
       <h1 className="font-serif text-4xl font-medium">Panduan pemesanan</h1>
@@ -12,7 +14,7 @@ export default function PanduanPemesananPage() {
         Baca langkah berikut sebelum memesan.
       </p>
       <div className="mt-10 rounded-panel border border-line bg-white p-6">
-        <PanduanPemesanan />
+        <PanduanPemesanan batasJam={info.batas_booking_jam} />
       </div>
       <div className="mt-8 flex flex-wrap gap-3">
         <Button href="/klien/booking">Pesan layanan</Button>

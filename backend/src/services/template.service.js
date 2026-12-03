@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { sequelize, TemplateLaporan, TemplateItem, JawabanLaporan, Layanan } = require('../models');
 const AppError = require('../utils/AppError');
+const { PAGINATION } = require('../config/constants');
 const pick = require('../utils/pick');
 const dokumen = require('./dokumen.service');
 
@@ -26,6 +27,7 @@ async function list() {
   return TemplateLaporan.findAll({
     attributes: { include: [[sequelize.literal('(SELECT COUNT(*) FROM template_item i WHERE i.id_template = TemplateLaporan.id_template AND i.is_active = 1)'), 'jumlah_item']] },
     order: [['id_template', 'ASC']],
+    limit: PAGINATION.MAX_LIMIT, // SOP: tidak ada daftar tanpa batas
   });
 }
 

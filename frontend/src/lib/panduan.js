@@ -17,9 +17,10 @@ export const PANDUAN_TES = [
   'Kerjakan tes melalui link tersebut. Bila ingin membahas hasilnya bersama psikolog, pesan layanan Konsultasi dan unggah hasil tes Anda.',
 ];
 
-export const PANDUAN_KONSULTASI = [
+/** batasJam: batas pemesanan sebelum jadwal, dari Pengaturan (info lembaga `batas_booking_jam`). */
+export const panduanKonsultasi = (batasJam = 3) => [
   'Pilih Konsultasi, lalu pilih layanan konsultasi dan siapa yang akan berkonsultasi.',
-  'Pilih jenis sesi (online melalui Zoom atau tatap muka di klinik), tanggal, jam, dan psikolog. Setiap sesi berdurasi 1 jam, paling lambat dipesan 3 jam sebelum jadwal.',
+  `Pilih jenis sesi (online melalui Zoom atau tatap muka di klinik), tanggal, jam, dan psikolog. Setiap sesi berdurasi 1 jam, paling lambat dipesan ${batasJam} jam sebelum jadwal.`,
   'Bila konsultasi berkaitan dengan hasil tes asesmen, centang "terkait hasil tes" dan unggah file hasil tes (PDF, PNG, JPG, atau Word, maksimal 5 MB).',
   'Tekan Pesan, periksa ringkasan, lalu konfirmasi. WhatsApp admin terbuka dengan pesan pesanan yang sudah terisi; kirim pesan tersebut.',
   'Admin membalas dengan nomor rekening. Transfer sesuai nominal, lalu kirim foto bukti transfer di percakapan WhatsApp yang sama.',

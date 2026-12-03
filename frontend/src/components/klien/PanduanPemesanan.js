@@ -1,4 +1,4 @@
-import { PANDUAN_UMUM, PANDUAN_TES, PANDUAN_KONSULTASI } from '@/lib/panduan';
+import { PANDUAN_UMUM, PANDUAN_TES, panduanKonsultasi } from '@/lib/panduan';
 
 function Daftar({ judul, items }) {
   return (
@@ -17,7 +17,7 @@ function Daftar({ judul, items }) {
 }
 
 /** Isi panduan pemesanan: hal umum, alur Tes asesmen, dan alur Konsultasi. */
-export default function PanduanPemesanan() {
+export default function PanduanPemesanan({ batasJam }) {
   return (
     <div className="space-y-6">
       <div>
@@ -28,7 +28,7 @@ export default function PanduanPemesanan() {
       </div>
       <div className="grid gap-6 [&>*]:min-w-0 md:grid-cols-2">
         <Daftar judul="Memesan tes asesmen" items={PANDUAN_TES} />
-        <Daftar judul="Memesan konsultasi" items={PANDUAN_KONSULTASI} />
+        <Daftar judul="Memesan konsultasi" items={panduanKonsultasi(Number(batasJam) || 3)} />
       </div>
     </div>
   );
