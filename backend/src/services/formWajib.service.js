@@ -1,7 +1,7 @@
 /**
- * Kolom wajib pada profil klien dan formulir intake (mengikuti formulir kertas AROFTA PADC).
- * Dicek terhadap data gabungan (data tersimpan + perubahan) sehingga penyimpanan sebagian lewat API
- * tetap tidak boleh meninggalkan kolom wajib kosong. Frontend menandai kolom yang sama (lib/form-defs.js).
+- Kolom wajib pada profil klien dan formulir intake (mengikuti formulir kertas AROFTA PADC).
+- Dicek terhadap data gabungan (data tersimpan + perubahan) sehingga penyimpanan sebagian lewat API
+- tetap tidak boleh meninggalkan kolom wajib kosong. Frontend menandai kolom yang sama (lib/form-defs.js).
  */
 const AppError = require('../utils/AppError');
 
@@ -16,36 +16,16 @@ const PROFIL = [
   ['tanggal_lahir', 'Tanggal lahir'],
   ...[
     ['alamat_rumah', 'Alamat rumah'], ['no_hp', 'Nomor telepon / HP'], ['agama', 'Agama / kepercayaan'],
+    ['kewarganegaraan', 'Kewarganegaraan'], ['suku_bangsa', 'Suku bangsa'],
     ['pendidikan_terakhir', 'Pendidikan terakhir'], ['pekerjaan', 'Pekerjaan'], ['status_pernikahan', 'Status pernikahan'],
   ].map(([k, l]) => [k, l, (d) => d.hubungan_akun !== 'Anak']),
 ];
 
-const INTAKE_DEWASA = [
-  ['kegemaran_hobi', 'Kegemaran / hobi'],
-  ['kelebihan', 'Kelebihan yang dimiliki'],
-  ['kekurangan', 'Kekurangan yang dimiliki'],
-  ['keluhan_saat_ini', 'Keluhan yang dihadapi saat ini'],
-  ['harapan_pemeriksaan', 'Harapan setelah pemeriksaan'],
-  ['sakit_tahun', 'Tahun sakit', (d) => d.pernah_sakit_berat],
-  ['sakit_diagnosa', 'Diagnosa', (d) => d.pernah_sakit_berat],
-  ['psikotes_tahun', 'Tahun pemeriksaan psikologis', (d) => d.pernah_psikotes],
-  ['psikotes_keperluan', 'Keperluan pemeriksaan psikologis', (d) => d.pernah_psikotes],
-];
+const INTAKE_DEWASA = [];
 
 const INTAKE_ANAK = [
-  ['berat_badan_kg', 'Berat badan saat ini'],
-  ['tinggi_badan_cm', 'Tinggi badan saat ini'],
-  ['kelahiran.keguguran_sebelumnya', 'Keguguran sebelumnya'],
-  ['kelahiran.anak_diinginkan', 'Anak yang diinginkan'],
-  ['kelahiran.proses_kelahiran', 'Proses kelahiran'],
-  ['kelahiran.berat_lahir_kg', 'Berat badan bayi'],
-  ['kelahiran.kualitas_makanan', 'Kualitas makanan'],
-  ['perkembangan.duduk_bulan', 'Usia duduk'],
-  ['perkembangan.berjalan_bulan', 'Usia berjalan'],
-  ['perkembangan.kata_pertama_bulan', 'Usia kata pertama'],
-  ['pendidikan_sosial.hubungan_dengan_teman', 'Hubungan dengan teman'],
-  ['pendidikan_sosial.pernah_tinggal_kelas', 'Pernah tinggal kelas'],
-  ['pendidikan_sosial.tinggal_di_kelas', 'Tinggal di kelas', (d) => ambil(d, 'pendidikan_sosial.pernah_tinggal_kelas') === 'Ya'],
+  ['nama_sekolah', 'Nama sekolah'],
+  ['kelas', 'Kelas'],
 ];
 
 function periksa(data, aturan) {
