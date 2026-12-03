@@ -39,7 +39,7 @@ export default function SesiList({ mode }) {
       <div className={`mb-4 grid gap-3 sm:grid-cols-2 ${isAdmin ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
         {isAdmin && <Select aria-label="Jenis layanan" value={f.jenis_layanan} placeholder="Tes dan konsultasi" options={[{ value: 'Tes', label: 'Pesanan tes' }, { value: 'Konsultasi', label: 'Konsultasi' }]} onChange={(e) => set('jenis_layanan', e.target.value)} />}
         {isAdmin && <Input placeholder="Cari nama klien / kode pesanan" aria-label="Cari" value={f.q} onChange={(e) => set('q', e.target.value)} maxLength={100} />}
-        {isAdmin && <Select aria-label="Status pembayaran" value={f.status_pembayaran} placeholder="Semua status pembayaran" options={['Menunggu Pembayaran', 'Lunas', 'Ditolak', 'Batal']} onChange={(e) => set('status_pembayaran', e.target.value)} />}
+        {isAdmin && <Select aria-label="Status pembayaran" value={f.status_pembayaran} placeholder="Semua status pembayaran" options={['Menunggu Pembayaran', 'Lunas', 'Batal']} onChange={(e) => set('status_pembayaran', e.target.value)} />}
         <Input type="date" aria-label="Dari tanggal" value={f.dari} onChange={(e) => set('dari', e.target.value)} />
         <Input type="date" aria-label="Sampai tanggal" value={f.sampai} onChange={(e) => set('sampai', e.target.value)} />
       </div>

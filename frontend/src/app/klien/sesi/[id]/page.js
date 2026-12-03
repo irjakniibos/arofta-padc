@@ -59,11 +59,6 @@ function PanelPembayaran({ sesi }) {
   return (
     <Panel title="Menunggu pembayaran">
       <div className="space-y-5 px-5 py-5">
-        {b.status_pembayaran === 'Ditolak' && (
-          <Alert type="error" title="Pembayaran belum dapat diverifikasi">
-            {b.catatan_admin || 'Periksa kembali pembayaran Anda.'} Hubungi admin melalui WhatsApp untuk menyelesaikannya.
-          </Alert>
-        )}
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-ink-faint">Total</dt>

@@ -84,7 +84,7 @@ describe('Alur 1: pesan tes asesmen pihak ketiga', () => {
     expect((await admin.patch(url)).status).toBe(409);
     const list = await admin.get(`${BASE}/admin/pembayaran?status=Menunggu Pembayaran`);
     const bayar = list.body.data.find((p) => p.id_sesi === ctx.pesananTes.id_sesi);
-    expect((await admin.patch(`${BASE}/admin/pembayaran/${bayar.id_pembayaran}/verifikasi`).send({ status: 'Ditolak' })).status).toBe(400);
+    expect((await admin.patch(`${BASE}/admin/pembayaran/${bayar.id_pembayaran}/verifikasi`).send({ status: 'Ditolak', catatan_admin: 'Kurang' })).status).toBe(422);
     expect((await admin.patch(`${BASE}/admin/pembayaran/${bayar.id_pembayaran}/verifikasi`).send({ status: 'Lunas' })).status).toBe(200);
     expect((await admin.get(`${BASE}/admin/dashboard`)).body.data.tes_perlu_link).toBeGreaterThanOrEqual(1);
     // status Berjalan/Selesai biasa tidak berlaku untuk pesanan tes

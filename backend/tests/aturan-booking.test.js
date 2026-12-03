@@ -159,7 +159,7 @@ describe('Proses otomatis pembayaran', () => {
     expect(await notifTerbaru(klienBaru, `Pesanan ${ctx.sesiA.kode_booking} dibatalkan`)).toBeDefined();
   });
 
-  test('detail pesanan klien tidak memuat rekening; penolakan memberi batas bayar baru', async () => {
+  test('detail pesanan klien tidak memuat rekening; pembayaran tidak bisa ditolak di web', async () => {
     const d = await klienBaru.get(`${BASE}/klien/sesi/${ctx.sesiC.id_sesi}`);
     expect(d.body.data.info_pembayaran).toEqual({ kontak_whatsapp: expect.any(String) });
     expect(d.body.data.pemesan.nama_lengkap).toBe('Klien Uji Aturan');
@@ -167,13 +167,9 @@ describe('Proses otomatis pembayaran', () => {
     // endpoint konfirmasi lama sudah dihapus (konfirmasi lewat WhatsApp admin)
     expect((await klienBaru.patch(`${BASE}/klien/sesi/${ctx.sesiC.id_sesi}/konfirmasi-pembayaran`)).status).toBe(404);
 
-    await sequelize.query('UPDATE pembayaran SET batas_bayar = ? WHERE id_sesi = ?', { replacements: [new Date(Date.now() - JAM), ctx.sesiC.id_sesi] });
+    // kekurangan transfer dibicarakan di WhatsApp; di web hanya ada tandai Lunas
     const tolak = await admin.patch(`${BASE}/admin/pembayaran/${ctx.sesiC.pembayaran.id_pembayaran}/verifikasi`).send({ status: 'Ditolak', catatan_admin: 'Nominal transfer kurang' });
-    expect(tolak.status).toBe(200);
-    expect(new Date(tolak.body.data.batas_bayar).getTime()).toBeGreaterThan(Date.now());
-    expect((await notifTerbaru(klienBaru, 'belum dapat diverifikasi')).pesan).toMatch(/Nominal transfer kurang/);
-    // tagihan Ditolak tidak ikut dibatalkan selama batas bayar barunya belum lewat
-    await pembayaran.batalkanKedaluwarsa();
+    expect(tolak.status).toBe(422);
     expect(await statusSesi(ctx.sesiC.id_sesi)).toBe('Terdaftar');
   });
 

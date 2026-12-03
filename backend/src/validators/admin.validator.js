@@ -53,7 +53,8 @@ module.exports = {
   ],
   alokasi: [body('id_jadwal').isInt({ min: 1 }).withMessage('Slot jadwal wajib dipilih').toInt()],
   batalSesi: [body('alasan').trim().notEmpty().withMessage('Alasan pembatalan wajib diisi').isLength({ max: 500 })],
-  verifikasi: [v.oneOf('status', ['Lunas', 'Ditolak'], { optional: false }), v.text('catatan_admin', 500)],
+  // Kekurangan/kesalahan transfer dibicarakan langsung di WhatsApp; di web admin hanya menandai Lunas
+  verifikasi: [v.oneOf('status', ['Lunas'], { optional: false }), v.text('catatan_admin', 500)],
   ubahNominal: [
     v.money('total_bayar'),
     body('alasan_ubah_nominal').trim().notEmpty().withMessage('Alasan perubahan nominal wajib diisi').isLength({ max: 255 }),

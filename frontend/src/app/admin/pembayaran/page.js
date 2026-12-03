@@ -21,9 +21,9 @@ import { rupiah, tanggal, jam } from '@/lib/format';
 import { PER_HALAMAN } from '@/lib/config';
 
 // Klien mengirim bukti transfer lewat WhatsApp; admin menandai Lunas langsung dari Menunggu Pembayaran.
-// 'Menunggu Verifikasi' hanya untuk data lama (alur konfirmasi sebelumnya).
-const TABS = ['Menunggu Pembayaran', 'Ditolak', 'Lunas', 'Batal', 'Menunggu Verifikasi'];
-const BELUM_LUNAS = ['Menunggu Verifikasi', 'Menunggu Pembayaran', 'Ditolak'];
+// Tidak ada penolakan di web: kekurangan atau kesalahan transfer dibicarakan langsung di WhatsApp.
+const TABS = ['Menunggu Pembayaran', 'Lunas', 'Batal'];
+const BELUM_LUNAS = ['Menunggu Pembayaran', 'Menunggu Verifikasi', 'Ditolak'];
 
 function waktu(dt) { return dt ? new Date(String(dt).replace(' ', 'T')).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-'; }
 
@@ -85,14 +85,14 @@ export default function PembayaranPage() {
   const toast = useToast();
   const [status, setStatus] = useState(TABS[0]);
   const [page, setPage] = useState(1);
-  const [aksi, setAksi] = useState(null); // { row, jenis }
+  const [aksi, setAksi] = useState(null); // baris pembayaran yang akan ditandai Lunas
   const [nominal, setNominal] = useState(null);
   const { data, meta, error, loading, reload } = useApi('/admin/pembayaran', { status, page, limit: PER_HALAMAN });
 
-  const verifikasi = async (alasan) => {
+  const verifikasi = async () => {
     try {
-      await api.patch(`/admin/pembayaran/${aksi.row.id_pembayaran}/verifikasi`, { status: aksi.jenis, catatan_admin: alasan || undefined });
-      toast(aksi.jenis === 'Lunas' ? 'Pembayaran diverifikasi, klien dan psikolog diberi tahu' : 'Pembayaran ditolak, klien diberi tahu');
+      await api.patch(`/admin/pembayaran/${aksi.id_pembayaran}/verifikasi`, { status: 'Lunas' });
+      toast(aksi.sesi?.waktu ? 'Pembayaran lunas, klien dan psikolog diberi tahu' : 'Pembayaran lunas, klien diberi tahu');
       setAksi(null); reload();
     } catch (e) { toast(e.message, 'error'); }
   };
@@ -100,7 +100,7 @@ export default function PembayaranPage() {
   return (
     <>
       <PageHeader title="Pembayaran"
-        description="Balas pesan WhatsApp klien dengan informasi rekening. Setelah bukti transfer diterima di WhatsApp dan dana masuk ke rekening, tandai Lunas." />
+        description="Balas pesan WhatsApp klien dengan informasi rekening. Setelah bukti transfer diterima di WhatsApp dan dana masuk ke rekening, tandai Lunas. Bila nominal kurang atau ada kendala, selesaikan langsung di WhatsApp." />
       <Tabs className="mb-4" value={status} onChange={(v) => { setStatus(v); setPage(1); }} tabs={TABS} />
       {loading && !data && <Loading />}
       {error && <ErrorState message={error} onRetry={reload} />}
@@ -118,11 +118,10 @@ export default function PembayaranPage() {
                   {status === 'Lunas' && <span className="block text-[13px] text-ink-faint">{p.metode_bayar}</span>}
                 </>
               ) },
-              { key: 'waktu', label: status === 'Menunggu Pembayaran' || status === 'Ditolak' ? 'Batas bayar' : 'Dikonfirmasi', render: (p) => <span className="text-[13px]">{waktu(status === 'Menunggu Pembayaran' || status === 'Ditolak' ? p.batas_bayar : p.tanggal_konfirmasi || p.updated_at)}</span> },
+              { key: 'waktu', label: status === 'Menunggu Pembayaran' ? 'Batas bayar' : 'Dikonfirmasi', render: (p) => <span className="text-[13px]">{waktu(status === 'Menunggu Pembayaran' ? p.batas_bayar : p.tanggal_konfirmasi || p.updated_at)}</span> },
               { key: 'aksi', label: '', render: (p) => (BELUM_LUNAS.includes(p.status_pembayaran) && p.sesi?.status_asesmen !== 'Batal' ? (
                 <div className="flex flex-wrap justify-end gap-2">
-                  <Button size="sm" onClick={() => setAksi({ row: p, jenis: 'Lunas' })}>Lunas</Button>
-                  {p.status_pembayaran !== 'Ditolak' && <Button size="sm" variant="secondary" onClick={() => setAksi({ row: p, jenis: 'Ditolak' })}>Tolak</Button>}
+                  <Button size="sm" onClick={() => setAksi(p)}>Lunas</Button>
                   <Button size="sm" variant="ghost" onClick={() => setNominal(p)}>Ubah nominal</Button>
                 </div>
               ) : <span className="flex justify-end"><Badge status={p.status_pembayaran} /></span>) },
@@ -131,10 +130,8 @@ export default function PembayaranPage() {
         </Panel>
       )}
       <ConfirmDialog open={!!aksi} onClose={() => setAksi(null)} onConfirm={verifikasi}
-        title={aksi?.jenis === 'Lunas' ? 'Tandai pembayaran lunas?' : 'Tolak pembayaran?'}
-        confirmLabel={aksi?.jenis === 'Lunas' ? 'Tandai lunas' : 'Tolak pembayaran'} variant={aksi?.jenis === 'Lunas' ? 'primary' : 'danger'}
-        withReason={aksi?.jenis === 'Ditolak'} reasonLabel="Alasan penolakan (dikirim ke klien)">
-        {aksi && <>{aksi.row.sesi?.kode_booking}, {aksi.row.sesi?.klien?.nama_lengkap}, {rupiah(aksi.row.total_bayar)}. {aksi.jenis === 'Lunas' ? (aksi.row.sesi?.waktu ? 'Pastikan dana sudah masuk ke rekening. Sesi menjadi terkonfirmasi dan psikolog diberi tahu. Kirim tautan Zoom atau lokasi sesi melalui WhatsApp.' : 'Pastikan dana sudah masuk ke rekening. Setelah itu kirim link dan kode token tes melalui WhatsApp, lalu tandai di halaman pesanan.') : 'Klien mendapat batas bayar baru.'}</>}
+        title="Tandai pembayaran lunas?" confirmLabel="Tandai lunas">
+        {aksi && <>{aksi.sesi?.kode_booking}, {aksi.sesi?.klien?.nama_lengkap}, {rupiah(aksi.total_bayar)}. {aksi.sesi?.waktu ? 'Pastikan dana sudah masuk ke rekening. Sesi menjadi terkonfirmasi dan psikolog diberi tahu. Kirim tautan Zoom atau lokasi sesi melalui WhatsApp.' : 'Pastikan dana sudah masuk ke rekening. Setelah itu kirim link dan kode token tes melalui WhatsApp, lalu tandai di halaman pesanan.'}</>}
       </ConfirmDialog>
       {nominal && <UbahNominal row={nominal} onClose={() => setNominal(null)} onDone={() => { setNominal(null); reload(); }} />}
     </>

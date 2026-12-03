@@ -797,7 +797,7 @@ DELETE FROM layanan_fee WHERE id_layanan IN (SELECT id_layanan FROM (SELECT id_l
 
 INSERT INTO `sequelize_meta` (`name`) VALUES ('20261009000001-initial-schema.js'),('20261009000002-ulasan.js'),
 ('20261010000001-booking-pembayaran-privasi.js'),('20261010000002-login-google.js'),
-('20261026000001-foto-psikolog.js'),('20261203000001-alur-tes-konsultasi.js'),('20261203000002-data-layanan-tes.js');
+('20261026000001-foto-psikolog.js'),('20261203000001-alur-tes-konsultasi.js'),('20261203000002-data-layanan-tes.js'),('20261203000003-tanpa-tolak-bayar.js');
 INSERT INTO `sequelize_data` (`name`) VALUES ('20261009000001-master-data.js');
 
 SET FOREIGN_KEY_CHECKS = 1;

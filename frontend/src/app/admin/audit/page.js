@@ -15,7 +15,7 @@ import { PER_HALAMAN } from '@/lib/config';
 
 const AKSI = {
   LOGIN: 'Masuk', REGISTER: 'Daftar akun', CHANGE_PASSWORD: 'Ubah password', RESET_PASSWORD: 'Reset password', CREATE: 'Membuat data', UPDATE: 'Mengubah data', DELETE: 'Menghapus data',
-  STATUS: 'Ubah status akun', ROLE: 'Ubah role', BOOKING: 'Booking', CANCEL: 'Pembatalan', VERIFY_PAYMENT: 'Verifikasi pembayaran', ALOKASI: 'Alokasi jadwal', TAUTAN: 'Tautan sesi',
+  STATUS: 'Ubah status akun', ROLE: 'Ubah role', BOOKING: 'Booking', CANCEL: 'Pembatalan', VERIFY_PAYMENT: 'Tandai lunas', AKSES_TES: 'Link tes terkirim', ALOKASI: 'Alokasi jadwal', TAUTAN: 'Tautan sesi',
   STATUS_SESI: 'Status sesi', FINALISASI_LAPORAN: 'Finalisasi laporan', REOPEN_REPORT: 'Buka kembali laporan', DOWNLOAD_REPORT: 'Unduh laporan', PAY_FEE: 'Pencairan fee',
   UPLOAD_TEMPLATE: 'Unggah template', MODERASI_ULASAN: 'Moderasi ulasan', BACKUP: 'Backup database',
 };
