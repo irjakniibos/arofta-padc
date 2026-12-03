@@ -18,7 +18,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/lib/auth-context';
 import { useApi } from '@/lib/use-api';
 import { api } from '@/lib/api';
-import { ROLES } from '@/lib/config';
+import { ROLES, PER_HALAMAN } from '@/lib/config';
 import { tanggalJam, isoLokal } from '@/lib/format';
 
 const PASSWORD_HINT = 'Minimal 8 karakter, mengandung huruf besar, huruf kecil, dan angka.';
@@ -101,7 +101,7 @@ function DaftarPengguna() {
   const [baru, setBaru] = useState(false);
   const [reset, setReset] = useState(null);
   const [konfirmasi, setKonfirmasi] = useState(null);
-  const { data, meta, error, loading, reload } = useApi('/superadmin/users', { page, limit: 20, role, q: cari });
+  const { data, meta, error, loading, reload } = useApi('/superadmin/users', { page, limit: PER_HALAMAN, role, q: cari });
 
   const jalankan = async () => {
     const { u, jenis } = konfirmasi;
@@ -142,7 +142,7 @@ function DaftarPengguna() {
                   <Button size="sm" variant={u.is_active ? 'ghost-danger' : 'ghost'} onClick={() => setKonfirmasi({ u, jenis: 'status' })}>{u.is_active ? 'Nonaktifkan' : 'Aktifkan'}</Button>
                 </div>)) },
             ]} />
-          <Pagination meta={meta} onPage={setPage} />
+          <Pagination satuan="akun" meta={meta} onPage={setPage} />
         </Panel>
       )}
       <AkunBaru open={baru} onClose={() => setBaru(false)} onSaved={reload} />

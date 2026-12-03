@@ -5,11 +5,13 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import PageHeader from '@/components/layout/PageHeader';
 import Panel from '@/components/dashboard/Panel';
+import Pagination, { usePaginasiLokal } from '@/components/ui/Pagination';
 import StatStrip from '@/components/dashboard/StatStrip';
 import Table from '@/components/ui/Table';
 import PeriodeBulan from '@/components/umum/PeriodeBulan';
 import { Loading, ErrorState } from '@/components/ui/DataState';
 import { useApi } from '@/lib/use-api';
+import { PER_HALAMAN } from '@/lib/config';
 import { rupiah } from '@/lib/format';
 
 const now = new Date();
@@ -18,6 +20,7 @@ export default function RekapFeePage() {
   const router = useRouter();
   const [p, setP] = useState({ bulan: now.getMonth() + 1, tahun: now.getFullYear() });
   const { data, error, loading, reload } = useApi('/admin/fee', p);
+  const hal = usePaginasiLokal(data?.psikolog, PER_HALAMAN);
   
   return (
     <>
@@ -34,7 +37,7 @@ export default function RekapFeePage() {
           ]} />
           <Panel>
             {/* onRowClick dihapus agar baris tabel tidak bisa diklik secara keseluruhan */}
-            <Table rowKey="id_psikolog" rows={data.psikolog} empty="Belum ada psikolog."
+            <Table rowKey="id_psikolog" rows={hal.rows} empty="Belum ada psikolog."
               columns={[
                 { key: 'nama', label: 'Psikolog', render: (r) => <span className="font-medium">{r.nama_lengkap}</span> },
                 { key: 'sesi', label: 'Sesi selesai', className: 'tabular', render: (r) => Number(r.jumlah_sesi) },
@@ -56,6 +59,7 @@ export default function RekapFeePage() {
                   ) 
                 },
               ]} />
+            <Pagination satuan="psikolog" meta={hal.meta} onPage={hal.setPage} />
           </Panel>
         </div>
       )}

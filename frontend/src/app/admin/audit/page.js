@@ -11,6 +11,7 @@ import { Loading, ErrorState } from '@/components/ui/DataState';
 import SuperAdminOnly from '@/components/auth/SuperAdminOnly';
 import { useApi } from '@/lib/use-api';
 import { tanggalJam } from '@/lib/format';
+import { PER_HALAMAN } from '@/lib/config';
 
 const AKSI = {
   LOGIN: 'Masuk', REGISTER: 'Daftar akun', CHANGE_PASSWORD: 'Ubah password', RESET_PASSWORD: 'Reset password', CREATE: 'Membuat data', UPDATE: 'Mengubah data', DELETE: 'Menghapus data',
@@ -23,7 +24,7 @@ function Audit() {
   const [f, setF] = useState({ aksi: '', dari: '', sampai: '' });
   const [q, setQ] = useState(f);
   const [page, setPage] = useState(1);
-  const { data, meta, error, loading, reload } = useApi('/superadmin/audit-log', { ...q, page, limit: 25 });
+  const { data, meta, error, loading, reload } = useApi('/superadmin/audit-log', { ...q, page, limit: PER_HALAMAN });
   return (
     <>
       <PageHeader title="Audit log" description="Catatan aktivitas penting di sistem: siapa melakukan apa, kapan, dan dari alamat IP mana." />
@@ -45,7 +46,7 @@ function Audit() {
               { key: 'desk', label: 'Keterangan', render: (l) => <span className="text-ink-soft">{l.deskripsi || ''}</span> },
               { key: 'ip', label: 'IP', className: 'font-mono text-[12.5px] text-ink-soft', render: (l) => l.ip_address || '' },
             ]} />
-          <Pagination meta={meta} onPage={setPage} />
+          <Pagination satuan="aktivitas" meta={meta} onPage={setPage} />
         </Panel>
       )}
     </>

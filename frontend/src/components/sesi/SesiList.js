@@ -15,6 +15,7 @@ import { Input, Select } from '@/components/ui/Field';
 import { Loading, ErrorState } from '@/components/ui/DataState';
 import { useApi } from '@/lib/use-api';
 import { jam, tanggal } from '@/lib/format';
+import { PER_HALAMAN } from '@/lib/config';
 
 const STATUS = ['Terdaftar', 'Berjalan', 'Selesai', 'Batal'];
 
@@ -24,7 +25,7 @@ export default function SesiList({ mode }) {
   const isAdmin = mode === 'admin';
   const [f, setF] = useState({ status: sp.get('status') || '', jenis_layanan: sp.get('jenis') || '', q: '', status_pembayaran: '', dari: '', sampai: '', page: 1 });
   const path = isAdmin ? '/admin/monitoring' : '/psikolog/sesi';
-  const { data, meta, error, loading, reload } = useApi(path, { ...f, limit: 15, urut: isAdmin || f.status === 'Selesai' || f.status === 'Batal' ? 'terbaru' : undefined });
+  const { data, meta, error, loading, reload } = useApi(path, { ...f, limit: PER_HALAMAN, urut: isAdmin || f.status === 'Selesai' || f.status === 'Batal' ? 'terbaru' : undefined });
   const set = (k, v) => setF((s) => ({ ...s, [k]: v, page: 1 }));
   const ring = meta?.ringkasan_status;
 
@@ -71,7 +72,7 @@ export default function SesiList({ mode }) {
                 ) 
               },
             ]} />
-          <Pagination meta={meta} onPage={(p) => setF((s) => ({ ...s, page: p }))} />
+          <Pagination satuan="sesi" meta={meta} onPage={(p) => setF((s) => ({ ...s, page: p }))} />
         </Panel>
       )}
     </>

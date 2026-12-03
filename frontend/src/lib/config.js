@@ -34,3 +34,6 @@ export const JAM_SLOT = Array.from({ length: 9 }, (_, i) => `${String(8 + i).pad
 export const jamSelesaiSlot = (mulai) => `${String(Number(String(mulai).slice(0, 2)) + 1).padStart(2, '0')}:00`;
 
 export const JENIS_LAYANAN = Object.freeze({ TES: 'Tes', KONSULTASI: 'Konsultasi' });
+
+/** Jumlah baris per halaman pada semua tabel daftar. */
+export const PER_HALAMAN = 10;

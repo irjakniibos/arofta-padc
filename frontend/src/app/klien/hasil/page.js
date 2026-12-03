@@ -13,11 +13,12 @@ import { Loading, ErrorState } from '@/components/ui/DataState';
 import { useApi } from '@/lib/use-api';
 import { api } from '@/lib/api';
 import { tanggal } from '@/lib/format';
+import { PER_HALAMAN } from '@/lib/config';
 
 export default function HasilAsesmenPage() {
   const [page, setPage] = useState(1);
   const [ulas, setUlas] = useState(null);
-  const { data, meta, error, loading, reload } = useApi('/klien/laporan', { page, limit: 10 });
+  const { data, meta, error, loading, reload } = useApi('/klien/laporan', { page, limit: PER_HALAMAN });
   return (
     <>
       <PageHeader title="Hasil asesmen" description="Laporan hasil pemeriksaan psikologis yang sudah diterbitkan psikolog. Laporan bersifat rahasia, simpan dengan baik." />
@@ -39,7 +40,7 @@ export default function HasilAsesmenPage() {
                   <Download className="h-4 w-4" />Unduh {l.format === 'pdf' ? 'PDF' : 'dokumen'}
                 </a>) },
             ]} />
-          <Pagination meta={meta} onPage={setPage} />
+          <Pagination satuan="laporan" meta={meta} onPage={setPage} />
         </Panel>
       )}
       <Modal open={!!ulas} onClose={() => setUlas(null)} title="Beri ulasan" size="md">

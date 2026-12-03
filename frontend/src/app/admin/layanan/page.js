@@ -11,7 +11,8 @@ import Table from '@/components/ui/Table';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
-import Pagination from '@/components/ui/Pagination';
+import { Select } from '@/components/ui/Field';
+import Pagination, { usePaginasiLokal } from '@/components/ui/Pagination';
 import DynamicForm from '@/components/form/DynamicForm';
 import { useFormSubmit } from '@/components/form/useForm';
 import { Loading, ErrorState } from '@/components/ui/DataState';
@@ -20,9 +21,11 @@ import { api } from '@/lib/api';
 import { rupiah, durasi } from '@/lib/format';
 import { pickFields } from '@/lib/form-defs';
 import { KATEGORI_FEE } from '@/lib/form-defs-admin';
+import { PER_HALAMAN } from '@/lib/config';
 
 function KategoriFeeTab() {
   const { data, error, loading, reload } = useApi('/admin/kategori-fee');
+  const hal = usePaginasiLokal(data, PER_HALAMAN);
   const f = useFormSubmit({});
   const [edit, setEdit] = useState(null);
   
@@ -43,12 +46,13 @@ function KategoriFeeTab() {
   
   return (
     <Panel title="Kategori fee psikolog" action={<Button size="sm" onClick={() => buka('baru')}><Plus className="h-4 w-4" />Tambah kategori</Button>}>
-      <Table rowKey="id_kategori_fee" rows={data} columns={[
+      <Table rowKey="id_kategori_fee" rows={hal.rows} columns={[
         { key: 'nama', label: 'Kategori', render: (k) => <><span className="block font-medium">{k.nama_kategori}</span>{k.keterangan && <span className="text-[13px] text-ink-faint">{k.keterangan}</span>}</> },
         { key: 'nominal', label: 'Nominal default', className: 'tabular', render: (k) => rupiah(k.nominal_default) },
         { key: 'status', label: 'Status', render: (k) => <Badge tone={k.is_active ? 'success' : 'neutral'}>{k.is_active ? 'Aktif' : 'Nonaktif'}</Badge> },
         { key: 'aksi', label: '', render: (k) => <button type="button" onClick={() => buka(k)} className="rounded-control p-1.5 text-ink-soft hover:bg-mist" aria-label="Ubah"><Pencil className="h-4 w-4" /></button> },
       ]} />
+      <Pagination satuan="kategori fee" meta={hal.meta} onPage={hal.setPage} />
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit === 'baru' ? 'Tambah kategori fee' : 'Ubah kategori fee'}>
         <form onSubmit={simpan}>
           <DynamicForm sections={KATEGORI_FEE} value={f.value} onChange={f.setValue} errors={f.errors} />
@@ -63,7 +67,8 @@ export default function LayananAdminPage() {
   const router = useRouter();
   const [tab, setTab] = useState('layanan');
   const [page, setPage] = useState(1);
-  const { data, meta, error, loading, reload } = useApi(tab === 'layanan' ? '/admin/layanan' : null, { page, limit: 20 });
+  const [jenis, setJenis] = useState('');
+  const { data, meta, error, loading, reload } = useApi(tab === 'layanan' ? '/admin/layanan' : null, { page, limit: PER_HALAMAN, jenis_layanan: jenis || undefined });
   
   return (
     <>
@@ -72,17 +77,23 @@ export default function LayananAdminPage() {
       <Tabs className="mb-4" value={tab} onChange={setTab} tabs={[{ value: 'layanan', label: 'Layanan' }, { value: 'fee', label: 'Kategori fee' }]} />
       {tab === 'fee' ? <KategoriFeeTab /> : (
         <>
+          <div className="mb-4 flex flex-wrap gap-3">
+            <Select aria-label="Jenis layanan" className="w-full sm:w-56" value={jenis} placeholder="Semua jenis layanan"
+              options={[{ value: 'Tes', label: 'Tes asesmen' }, { value: 'Konsultasi', label: 'Konsultasi' }]}
+              onChange={(e) => { setJenis(e.target.value); setPage(1); }} />
+          </div>
           {loading && !data && <Loading />}
           {error && <ErrorState message={error} onRetry={reload} />}
           {data && (
             <Panel>
               {/* onRowClick telah dihapus di sini */}
-              <Table rowKey="id_layanan" rows={data} empty="Belum ada layanan." 
+              <Table rowKey="id_layanan" rows={data} empty={jenis ? `Belum ada layanan ${jenis === 'Tes' ? 'tes asesmen' : 'konsultasi'}.` : 'Belum ada layanan.'} 
                 columns={[
-                  { key: 'nama', label: 'Layanan', render: (l) => <><span className="block font-medium">{l.nama_layanan}</span><span className="text-[13px] text-ink-faint">{l.jenis_layanan}, {l.kategori}</span></> },
+                  { key: 'nama', label: 'Layanan', render: (l) => <><span className="block font-medium">{l.nama_layanan}</span><span className="text-[13px] text-ink-faint">{l.kategori}</span></> },
+                  { key: 'jenis', label: 'Jenis layanan', render: (l) => (l.jenis_layanan === 'Tes' ? 'Tes asesmen' : 'Konsultasi') },
                   { key: 'harga', label: 'Harga', className: 'tabular', render: (l) => rupiah(l.harga) },
-                  { key: 'durasi', label: 'Durasi', render: (l) => durasi(l.durasi_menit) },
-                  { key: 'template', label: 'Template laporan', render: (l) => l.template?.nama_template || <span className="text-ink-faint">Tanpa laporan</span> },
+                  { key: 'durasi', label: 'Durasi', render: (l) => (l.jenis_layanan === 'Tes' ? <span className="text-ink-faint">-</span> : durasi(l.durasi_menit)) },
+                  { key: 'template', label: 'Template laporan', render: (l) => (l.jenis_layanan === 'Tes' ? <span className="text-ink-faint">-</span> : l.template?.nama_template || <span className="text-ink-faint">Tanpa laporan</span>) },
                   { key: 'status', label: 'Status', render: (l) => <Badge tone={l.is_active ? 'success' : 'neutral'}>{l.is_active ? 'Aktif' : 'Nonaktif'}</Badge> },
                   { 
                     key: 'aksi', 
@@ -99,7 +110,7 @@ export default function LayananAdminPage() {
                     ) 
                   },
                 ]} />
-              <Pagination meta={meta} onPage={setPage} />
+              <Pagination satuan="layanan" meta={meta} onPage={setPage} />
             </Panel>
           )}
         </>

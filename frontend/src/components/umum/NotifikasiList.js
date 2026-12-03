@@ -12,6 +12,7 @@ import { Loading, ErrorState } from '@/components/ui/DataState';
 import { useApi } from '@/lib/use-api';
 import { api } from '@/lib/api';
 import { useToast } from '@/components/ui/Toast';
+import { PER_HALAMAN } from '@/lib/config';
 
 function waktu(dt) {
   if (!dt) return '';
@@ -23,7 +24,7 @@ export default function NotifikasiList({ sesiHref }) {
   const toast = useToast();
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState('semua');
-  const { data, meta, error, loading, reload } = useApi('/notifikasi', { page, limit: 15, belum_dibaca: filter === 'baru' ? 'true' : undefined });
+  const { data, meta, error, loading, reload } = useApi('/notifikasi', { page, limit: PER_HALAMAN, belum_dibaca: filter === 'baru' ? 'true' : undefined });
 
   const baca = async (n) => {
     if (n.is_read) return;
@@ -63,7 +64,7 @@ export default function NotifikasiList({ sesiHref }) {
               ))}
             </ul>
           )}
-          <Pagination meta={meta} onPage={setPage} />
+          <Pagination satuan="notifikasi" meta={meta} onPage={setPage} />
         </Panel>
       )}
     </>

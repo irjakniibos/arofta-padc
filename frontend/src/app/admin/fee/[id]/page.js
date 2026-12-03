@@ -18,6 +18,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useApi } from '@/lib/use-api';
 import { api } from '@/lib/api';
 import { rupiah, tanggal } from '@/lib/format';
+import { PER_HALAMAN } from '@/lib/config';
 
 function DetailFee({ id }) {
   const sp = useSearchParams();
@@ -29,7 +30,7 @@ function DetailFee({ id }) {
   const [modal, setModal] = useState(false);
   const [catatan, setCatatan] = useState('');
   const [saving, setSaving] = useState(false);
-  const { data, error, loading, reload } = useApi(`/admin/fee/psikolog/${id}`, { ...p, page, limit: 50 });
+  const { data, error, loading, reload } = useApi(`/admin/fee/psikolog/${id}`, { ...p, page, limit: PER_HALAMAN });
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorState message={error} onRetry={reload} />;
@@ -70,7 +71,7 @@ function DetailFee({ id }) {
               { key: 'nominal', label: 'Nominal', className: 'tabular', render: (f) => rupiah(f.nominal_fee) },
               { key: 'status', label: 'Status', render: (f) => <><Badge status={f.status_distribusi} />{f.tanggal_pencairan && <span className="mt-1 block text-[12px] text-ink-faint">{tanggal(String(f.tanggal_pencairan).slice(0, 10))}</span>}</> },
             ]} />
-          <Pagination meta={data.meta} onPage={setPage} />
+          <Pagination satuan="komponen fee" meta={data.meta} onPage={setPage} />
         </Panel>
       </div>
       <Modal open={modal} onClose={() => setModal(false)} title="Catat pencairan fee">

@@ -293,6 +293,7 @@ describe('Alur 2: konsultasi lanjutan dengan hasil tes', () => {
     const pub = await klien.get(`${BASE}/jadwal/kalender?${q}`);
     expect(pub.status).toBe(200);
     expect(Array.isArray(pub.body.data.tanggal)).toBe(true);
+    expect(pub.body.data).toHaveProperty('tanggal_terdekat');
     if (pub.body.data.tanggal.length) expect(pub.body.data.tanggal[0]).toHaveProperty('slot_tersedia');
     const adm = await admin.get(`${BASE}/admin/kalender?${q}`);
     expect(adm.body.data.sesi.some((x) => x.id_sesi === ctx.sesi.id_sesi)).toBe(true);

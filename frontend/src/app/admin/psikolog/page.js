@@ -17,13 +17,14 @@ import { Loading, ErrorState } from '@/components/ui/DataState';
 import { useApi } from '@/lib/use-api';
 import { api } from '@/lib/api';
 import { AKUN_PSIKOLOG, PROFIL_PSIKOLOG } from '@/lib/form-defs-admin';
+import { PER_HALAMAN } from '@/lib/config';
 
 export default function PsikologAdminPage() {
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
   const f = useFormSubmit({});
-  const { data, meta, error, loading, reload } = useApi('/admin/psikolog', { q, page, limit: 15 });
+  const { data, meta, error, loading, reload } = useApi('/admin/psikolog', { q, page, limit: PER_HALAMAN });
 
   const simpan = async (e) => {
     e.preventDefault();
@@ -58,7 +59,7 @@ export default function PsikologAdminPage() {
                 </Link>
               ) },
             ]} />
-          <Pagination meta={meta} onPage={setPage} />
+          <Pagination satuan="psikolog" meta={meta} onPage={setPage} />
         </Panel>
       )}
       <Modal open={open} onClose={() => setOpen(false)} title="Tambah psikolog" size="lg">

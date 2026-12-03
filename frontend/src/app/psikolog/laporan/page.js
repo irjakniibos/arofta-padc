@@ -12,12 +12,13 @@ import Pagination from '@/components/ui/Pagination';
 import { Loading, ErrorState } from '@/components/ui/DataState';
 import { useApi } from '@/lib/use-api';
 import { tanggal } from '@/lib/format';
+import { PER_HALAMAN } from '@/lib/config';
 
 export default function LaporanPsikologPage() {
   const router = useRouter();
   const [status, setStatus] = useState('Draft');
   const [page, setPage] = useState(1);
-  const { data, meta, error, loading, reload } = useApi('/psikolog/laporan', { status, page, limit: 15 });
+  const { data, meta, error, loading, reload } = useApi('/psikolog/laporan', { status, page, limit: PER_HALAMAN });
   
   return (
     <>
@@ -53,7 +54,7 @@ export default function LaporanPsikologPage() {
                 ) 
               },
             ]} />
-          <Pagination meta={meta} onPage={setPage} />
+          <Pagination satuan="laporan" meta={meta} onPage={setPage} />
         </Panel>
       )}
     </>

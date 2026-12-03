@@ -14,13 +14,14 @@ import { useApi } from '@/lib/use-api';
 import { MessageCircle } from 'lucide-react';
 import { jam, tanggal, rupiah } from '@/lib/format';
 import { tautanWa, pesanPesanan } from '@/lib/whatsapp';
+import { PER_HALAMAN } from '@/lib/config';
 
 const BELUM_BAYAR = ['Menunggu Pembayaran', 'Menunggu Verifikasi', 'Ditolak'];
 
 export default function SesiKlienPage() {
   const [waktu, setWaktu] = useState('mendatang');
   const [page, setPage] = useState(1);
-  const { data, meta, error, loading, reload } = useApi('/klien/sesi', { waktu, page, limit: 10 });
+  const { data, meta, error, loading, reload } = useApi('/klien/sesi', { waktu, page, limit: PER_HALAMAN });
 
   return (
     <>
@@ -63,7 +64,7 @@ export default function SesiKlienPage() {
                 </div>
               ) },
             ]} />
-          <Pagination meta={meta} onPage={setPage} />
+          <Pagination satuan="pesanan" meta={meta} onPage={setPage} />
         </Panel>
       )}
     </>

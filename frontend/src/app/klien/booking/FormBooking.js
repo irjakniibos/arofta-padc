@@ -62,6 +62,9 @@ export default function FormBooking() {
   const [pilihan, setPilihan] = useState({ id_layanan: params.get('layanan') || '', id_klien: '', tipe_sesi: 'Online', catatan_klien: '' });
   const [periode, setPeriode] = useState({ tahun: now.getFullYear(), bulan: now.getMonth() + 1 });
   const [ringkasan, setRingkasan] = useState(null);
+  const [terdekat, setTerdekat] = useState(null);
+  // Kalender otomatis membuka bulan pertama yang punya slot, cukup sekali per jenis sesi
+  const sudahLompat = useRef(false);
   const [tgl, setTgl] = useState(null);
   const [slots, setSlots] = useState(null);
   const [slot, setSlot] = useState(null);
@@ -106,7 +109,17 @@ export default function FormBooking() {
     if (!konsultasi) return;
     setRingkasan(null);
     api.get('/jadwal/kalender', { ...periode, tipe_sesi: pilihan.tipe_sesi })
-      .then((r) => setRingkasan(Object.fromEntries(r.data.tanggal.map((t) => [t.tanggal, t])))).catch((e) => setError(e.message));
+      .then((r) => {
+        const t = r.data.tanggal_terdekat;
+        setTerdekat(t);
+        if (!r.data.tanggal.length && t && !sudahLompat.current) {
+          sudahLompat.current = true;
+          const [y, m] = t.split('-').map(Number);
+          if (y !== periode.tahun || m !== periode.bulan) { setPeriode({ tahun: y, bulan: m }); return; }
+        }
+        sudahLompat.current = true;
+        setRingkasan(Object.fromEntries(r.data.tanggal.map((x) => [x.tanggal, x])));
+      }).catch((e) => setError(e.message));
   }, [periode, pilihan.tipe_sesi, konsultasi]);
 
   useEffect(() => {
@@ -231,11 +244,15 @@ export default function FormBooking() {
                   {[['Online', 'Online (Zoom)'], ['Offline', 'Offline di klinik']].map(([v, l]) => (
                     <label key={v} className={`cursor-pointer rounded-control border px-4 py-2 text-sm ${pilihan.tipe_sesi === v ? 'border-violet bg-violet-tint font-semibold text-violet-deep' : 'border-line'}`}>
                       <input type="radio" name="tipe" value={v} className="sr-only" checked={pilihan.tipe_sesi === v}
-                        onChange={() => { setPilihan({ ...pilihan, tipe_sesi: v }); setSlot(null); }} />{l}
+                        onChange={() => { sudahLompat.current = false; setPilihan({ ...pilihan, tipe_sesi: v }); setTgl(null); setSlot(null); }} />{l}
                     </label>
                   ))}
                 </div>
               </fieldset>
+              <p className="mb-3 text-[13px] leading-relaxed text-ink-soft">
+                Pilih tanggal yang memiliki jadwal tersedia (ditandai jumlah jam). Tanggal abu-abu berarti belum ada psikolog yang praktik.
+                Setelah memilih tanggal, pilih jam dan psikolog.
+              </p>
               <div className="relative">
                 <KalenderBulan tahun={periode.tahun} bulan={periode.bulan} minBulan={{ tahun: now.getFullYear(), bulan: now.getMonth() + 1 }}
                   onGanti={(tahun, bulan) => { setPeriode({ tahun, bulan }); setTgl(null); setSlot(null); }}
@@ -243,6 +260,20 @@ export default function FormBooking() {
                   renderIsi={(iso) => ringkasan?.[iso] && <span className="mt-auto text-[11px] text-violet-deep sm:text-[12px]">{ringkasan[iso].slot_tersedia} jam</span>} />
                 {!ringkasan && <div className="absolute inset-0 flex items-center justify-center bg-white/60"><Spinner /></div>}
               </div>
+              {ringkasan && Object.keys(ringkasan).length === 0 && (
+                <Alert type="info" className="mt-4" title="Belum ada jadwal tersedia di bulan ini">
+                  {terdekat ? (
+                    <>Jadwal terdekat tersedia pada {tanggal(terdekat, { hari: true })}.{' '}
+                      <button type="button" className="font-semibold underline" onClick={() => { const [y, m] = terdekat.split('-').map(Number); setPeriode({ tahun: y, bulan: m }); setTgl(null); setSlot(null); }}>Lihat bulan tersebut</button>
+                    </>
+                  ) : (
+                    <>Belum ada jadwal {pilihan.tipe_sesi === 'Online' ? 'online' : 'tatap muka'} yang bisa dipesan.{' '}
+                      <button type="button" className="font-semibold underline" onClick={() => { const b = periode.bulan === 12 ? { tahun: periode.tahun + 1, bulan: 1 } : { tahun: periode.tahun, bulan: periode.bulan + 1 }; setPeriode(b); setTgl(null); setSlot(null); }}>Lihat bulan berikutnya</button>
+                    </>
+                  )}
+                  {waMendesak && <> Atau <a href={waMendesak} target="_blank" rel="noopener noreferrer" className="font-semibold underline">tanyakan jadwal ke admin melalui WhatsApp</a>.</>}
+                </Alert>
+              )}
               {tgl && (
                 <div className="mt-5">
                   <p className="text-sm font-medium">Jam tersedia, {tanggal(tgl, { hari: true })}</p>

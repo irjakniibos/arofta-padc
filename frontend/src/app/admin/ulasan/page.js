@@ -12,6 +12,7 @@ import { Loading, ErrorState } from '@/components/ui/DataState';
 import { useToast } from '@/components/ui/Toast';
 import { useApi } from '@/lib/use-api';
 import { api } from '@/lib/api';
+import { PER_HALAMAN } from '@/lib/config';
 
 export default function UlasanAdminPage() {
   const toast = useToast();
@@ -19,7 +20,7 @@ export default function UlasanAdminPage() {
   const [rating, setRating] = useState('');
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState(null);
-  const { data, meta, error, loading, reload } = useApi('/admin/ulasan', { page, limit: 15, is_tampil: tampil, rating });
+  const { data, meta, error, loading, reload } = useApi('/admin/ulasan', { page, limit: PER_HALAMAN, is_tampil: tampil, rating });
   const ubah = async (u) => {
     setBusy(u.id_ulasan);
     try { await api.patch(`/admin/ulasan/${u.id_ulasan}/tampil`, { is_tampil: !u.is_tampil }); toast(u.is_tampil ? 'Ulasan disembunyikan dari halaman publik' : 'Ulasan ditampilkan kembali'); reload(); } catch (e) { toast(e.message, 'error'); } finally { setBusy(null); }
@@ -47,7 +48,7 @@ export default function UlasanAdminPage() {
               ))}
             </ul>
           )}
-          <Pagination meta={meta} onPage={setPage} />
+          <Pagination satuan="ulasan" meta={meta} onPage={setPage} />
         </Panel>
       )}
     </>

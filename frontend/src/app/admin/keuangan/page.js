@@ -22,6 +22,7 @@ import { api } from '@/lib/api';
 import { rupiah, tanggal, isoLokal } from '@/lib/format';
 import { pickFields } from '@/lib/form-defs';
 import { PENGELUARAN } from '@/lib/form-defs-admin';
+import { PER_HALAMAN } from '@/lib/config';
 
 const now = new Date();
 
@@ -63,7 +64,7 @@ function Ringkasan({ p }) {
 function DaftarPengeluaran({ p }) {
   const toast = useToast();
   const [page, setPage] = useState(1);
-  const { data, meta, error, loading, reload } = useApi('/admin/pengeluaran', { ...p, page, limit: 20 });
+  const { data, meta, error, loading, reload } = useApi('/admin/pengeluaran', { ...p, page, limit: PER_HALAMAN });
   const f = useFormSubmit({});
   const [edit, setEdit] = useState(null);
   const [hapus, setHapus] = useState(null);
@@ -92,7 +93,7 @@ function DaftarPengeluaran({ p }) {
                   <button type="button" onClick={() => setHapus(r)} className="rounded-control p-1.5 text-danger hover:bg-danger-tint" aria-label="Hapus"><Trash2 className="h-4 w-4" /></button>
                 </div>) },
             ]} />
-          <Pagination meta={meta} onPage={setPage} />
+          <Pagination satuan="pengeluaran" meta={meta} onPage={setPage} />
         </>
       )}
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit === 'baru' ? 'Catat pengeluaran' : 'Ubah pengeluaran'}>

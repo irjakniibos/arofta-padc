@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import PageHeader from '@/components/layout/PageHeader';
 import Panel from '@/components/dashboard/Panel';
+import Pagination, { usePaginasiLokal } from '@/components/ui/Pagination';
 import Table from '@/components/ui/Table';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
@@ -13,12 +14,14 @@ import DynamicForm from '@/components/form/DynamicForm';
 import { useFormSubmit } from '@/components/form/useForm';
 import { Loading, ErrorState } from '@/components/ui/DataState';
 import { useApi } from '@/lib/use-api';
+import { PER_HALAMAN } from '@/lib/config';
 import { api } from '@/lib/api';
 import { pickFields } from '@/lib/form-defs';
 import { TEMPLATE_META } from '@/lib/form-defs-admin';
 
 export default function TemplateListPage() {
   const { data, error, loading, reload } = useApi('/admin/template-laporan');
+  const hal = usePaginasiLokal(data, PER_HALAMAN);
   const [baru, setBaru] = useState(false);
   const f = useFormSubmit({ skala_min: 1, skala_max: 5, is_active: true });
   
@@ -37,7 +40,7 @@ export default function TemplateListPage() {
       {data && (
         <Panel>
           {/* onRowClick telah dihapus agar baris tidak merespons klik */}
-          <Table rowKey="id_template" rows={data} 
+          <Table rowKey="id_template" rows={hal.rows} 
             columns={[
               { key: 'nama', label: 'Template', render: (t) => <><span className="block font-medium">{t.nama_template}</span><span className="text-[13px] text-ink-faint">{t.kode}</span></> },
               { key: 'item', label: 'Aspek aktif', className: 'tabular', render: (t) => t.jumlah_item },
@@ -59,6 +62,7 @@ export default function TemplateListPage() {
                 ) 
               },
             ]} />
+          <Pagination satuan="template" meta={hal.meta} onPage={hal.setPage} />
         </Panel>
       )}
       <Modal open={baru} onClose={() => setBaru(false)} title="Template laporan baru">

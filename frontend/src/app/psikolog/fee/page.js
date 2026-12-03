@@ -11,13 +11,14 @@ import PeriodeBulan from '@/components/umum/PeriodeBulan';
 import { Loading, ErrorState } from '@/components/ui/DataState';
 import { useApi } from '@/lib/use-api';
 import { rupiah, tanggal } from '@/lib/format';
+import { PER_HALAMAN } from '@/lib/config';
 
 const now = new Date();
 
 export default function FeeSayaPage() {
   const [p, setP] = useState({ bulan: now.getMonth() + 1, tahun: now.getFullYear() });
   const [page, setPage] = useState(1);
-  const { data, error, loading, reload } = useApi('/psikolog/fee', { ...p, page, limit: 20 });
+  const { data, error, loading, reload } = useApi('/psikolog/fee', { ...p, page, limit: PER_HALAMAN });
   const total = Number(data?.ringkasan?.total_fee || 0);
   const belum = Number(data?.ringkasan?.belum_dibayar || 0);
   return (
@@ -43,7 +44,7 @@ export default function FeeSayaPage() {
                 { key: 'nominal', label: 'Nominal', className: 'tabular', render: (f) => rupiah(f.nominal_fee) },
                 { key: 'status', label: 'Status', render: (f) => <><Badge status={f.status_distribusi} />{f.tanggal_pencairan && <span className="mt-1 block text-[12px] text-ink-faint">{tanggal(String(f.tanggal_pencairan).slice(0, 10))}</span>}</> },
               ]} />
-            <Pagination meta={data.meta} onPage={setPage} />
+            <Pagination satuan="komponen fee" meta={data.meta} onPage={setPage} />
           </Panel>
         </div>
       )}

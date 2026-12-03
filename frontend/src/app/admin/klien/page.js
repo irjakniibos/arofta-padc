@@ -12,12 +12,13 @@ import { Loading, ErrorState } from '@/components/ui/DataState';
 import { useApi } from '@/lib/use-api';
 import { tanggal } from '@/lib/format';
 import { hitungUsia } from '@/lib/usia';
+import { PER_HALAMAN } from '@/lib/config';
 
 export default function KlienAdminPage() {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
-  const { data, meta, error, loading, reload } = useApi('/admin/klien', { q, page, limit: 15 });
+  const { data, meta, error, loading, reload } = useApi('/admin/klien', { q, page, limit: PER_HALAMAN });
   return (
     <>
       <PageHeader title="Klien" description="Data klien terpusat. Satu akun dapat memiliki beberapa profil (mis. orang tua dan anak)." />
@@ -45,7 +46,7 @@ export default function KlienAdminPage() {
                 </Link>
               ) },
             ]} />
-          <Pagination meta={meta} onPage={setPage} />
+          <Pagination satuan="klien" meta={meta} onPage={setPage} />
         </Panel>
       )}
     </>

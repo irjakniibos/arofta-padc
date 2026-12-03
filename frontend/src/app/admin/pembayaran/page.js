@@ -18,6 +18,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useApi } from '@/lib/use-api';
 import { api } from '@/lib/api';
 import { rupiah, tanggal, jam } from '@/lib/format';
+import { PER_HALAMAN } from '@/lib/config';
 
 // Klien mengirim bukti transfer lewat WhatsApp; admin menandai Lunas langsung dari Menunggu Pembayaran.
 // 'Menunggu Verifikasi' hanya untuk data lama (alur konfirmasi sebelumnya).
@@ -86,7 +87,7 @@ export default function PembayaranPage() {
   const [page, setPage] = useState(1);
   const [aksi, setAksi] = useState(null); // { row, jenis }
   const [nominal, setNominal] = useState(null);
-  const { data, meta, error, loading, reload } = useApi('/admin/pembayaran', { status, page, limit: 15 });
+  const { data, meta, error, loading, reload } = useApi('/admin/pembayaran', { status, page, limit: PER_HALAMAN });
 
   const verifikasi = async (alasan) => {
     try {
@@ -126,7 +127,7 @@ export default function PembayaranPage() {
                 </div>
               ) : <span className="flex justify-end"><Badge status={p.status_pembayaran} /></span>) },
             ]} />
-          <Pagination meta={meta} onPage={setPage} />
+          <Pagination satuan="pembayaran" meta={meta} onPage={setPage} />
         </Panel>
       )}
       <ConfirmDialog open={!!aksi} onClose={() => setAksi(null)} onConfirm={verifikasi}

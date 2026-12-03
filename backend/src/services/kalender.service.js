@@ -39,9 +39,20 @@ async function ringkasanPublik(query) {
     t.psikolog.add(s.id_psikolog);
     perTanggal.set(s.tanggal, t);
   }
+  // Tanggal terdekat yang masih bisa dipesan (lintas bulan), agar kalender klien bisa langsung membuka bulan tersebut
+  const kandidat = await JadwalPsikolog.findAll({
+    where: { ...where, tanggal: { [Op.gte]: today } },
+    attributes: ['tanggal', 'jam_mulai'],
+    include: [{ model: Psikolog, as: 'psikolog', attributes: [], include: [{ model: User, as: 'akun', attributes: [], where: { is_active: true } }] }],
+    order: [['tanggal', 'ASC'], ['jam_mulai', 'ASC']],
+    limit: 50,
+    raw: true,
+  });
+  const terdekat = kandidat.find((s) => combineDateTime(s.tanggal, s.jam_mulai) > palingAwal);
   return {
     tahun: r.tahun,
     bulan: r.bulan,
+    tanggal_terdekat: terdekat ? terdekat.tanggal : null,
     tanggal: Array.from(perTanggal.values())
       .sort((a, b) => a.tanggal.localeCompare(b.tanggal))
       .map((t) => ({ tanggal: t.tanggal, slot_tersedia: t.slot_tersedia, jumlah_psikolog: t.psikolog.size })),
