@@ -1,0 +1,11 @@
+node_modules/
+.env
+storage/laporan/*
+storage/tmp/*
+storage/template/*
+storage/foto/*
+storage/hasil-tes/*
+storage/backup/
+!storage/**/.gitkeep
+coverage/
+*.log
