@@ -11,9 +11,9 @@ const templates = require('./data/templates');
 
 const PENGATURAN = [
   ['nama_lembaga', 'AROFTA PADC (Psychological Assessment and Development Center)', 'Nama lembaga di laporan & email', true],
-  ['bank_nama', '-', 'Nama bank tujuan transfer', true],
-  ['bank_no_rekening', '-', 'Nomor rekening tujuan transfer', true],
-  ['bank_atas_nama', '-', 'Nama pemilik rekening', true],
+  ['bank_nama', 'BNI', 'Nama bank tujuan transfer', true],
+  ['bank_no_rekening', '2016545670', 'Nomor rekening tujuan transfer', true],
+  ['bank_atas_nama', 'CV AROFTA DEVELOPMENT CENTER', 'Nama pemilik rekening', true],
   ['batas_bayar_jam', '1', 'Batas waktu konfirmasi pembayaran setelah pesan (jam)', false],
   ['batas_bayar_sebelum_sesi_jam', '1', 'Pembayaran paling lambat N jam sebelum sesi dimulai', false],
   ['batas_booking_jam', '3', 'Booking online paling lambat N jam sebelum jadwal', true],
@@ -21,7 +21,7 @@ const PENGATURAN = [
   ['reminder_jam_sebelum', '24', 'Pengingat jadwal dikirim N jam sebelum sesi', false],
   ['kontak_whatsapp', '082228885529', 'Nomor WhatsApp admin (konfirmasi pembayaran & layanan mendesak)', true],
   ['alamat_klinik', 'Kauman RT 04/09, Ngadirejo, Kartasura, Sukoharjo', 'Alamat klinik & sesi tatap muka', true],
-  ['email_lembaga', 'arofta.padc@gmail.com', 'Email resmi lembaga', true],
+  ['email_lembaga', 'aroftapadc.ti@gmail.com', 'Email resmi lembaga', true],
   ['persen_fee_psikolog', '75', 'Bagian psikolog dari harga layanan konsultasi (persen); sisanya milik perusahaan', false],
 ];
 

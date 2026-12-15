@@ -1,6 +1,6 @@
 -- =====================================================================
 -- DATABASE SIM LAYANAN PSIKOLOGI AROFTA PADC — v3 (untuk MySQL Workbench)
--- Berisi: struktur 31 tabel (semua migration s.d. 20261214000001) + data master (layanan, kategori fee, 4 template laporan, pengaturan).
+-- Berisi: struktur 31 tabel (semua migration s.d. 20261215000001) + data master (layanan, kategori fee, 4 template laporan, pengaturan).
 -- TIDAK berisi akun apa pun. Setelah import, buat akun Super Admin dengan:
 --     npm run db:seed        (membaca SEED_SUPERADMIN_EMAIL & SEED_SUPERADMIN_PASSWORD dari .env)
 -- lalu salin file template:  templates/<KODE>.docx  ->  storage/template/<KODE>_v1.docx
@@ -811,13 +811,16 @@ INSERT IGNORE INTO pengaturan (kunci, nilai, keterangan, is_public, updated_at)
 UPDATE pengaturan SET nilai = '1', keterangan = 'Batas waktu konfirmasi pembayaran setelah pesan (jam)' WHERE kunci = 'batas_bayar_jam' AND nilai = '24';
 -- Kontak & alamat lembaga (sama dengan seeders/20261009000001-master-data.js)
 INSERT IGNORE INTO pengaturan (kunci, nilai, keterangan, is_public, updated_at)
-  VALUES ('email_lembaga', 'arofta.padc@gmail.com', 'Email resmi lembaga', 1, NOW());
+  VALUES ('email_lembaga', 'aroftapadc.ti@gmail.com', 'Email resmi lembaga', 1, NOW());
 UPDATE pengaturan SET nilai = '082228885529', keterangan = 'Nomor WhatsApp admin (konfirmasi pembayaran & layanan mendesak)' WHERE kunci = 'kontak_whatsapp' AND nilai = '-';
+UPDATE pengaturan SET nilai = 'BNI' WHERE kunci = 'bank_nama';
+UPDATE pengaturan SET nilai = '2016545670' WHERE kunci = 'bank_no_rekening';
+UPDATE pengaturan SET nilai = 'CV AROFTA DEVELOPMENT CENTER' WHERE kunci = 'bank_atas_nama';
 UPDATE pengaturan SET nilai = 'Kauman RT 04/09, Ngadirejo, Kartasura, Sukoharjo', keterangan = 'Alamat klinik & sesi tatap muka' WHERE kunci = 'alamat_klinik' AND nilai = '-';
 
 INSERT INTO `sequelize_meta` (`name`) VALUES ('20261009000001-initial-schema.js'),('20261009000002-ulasan.js'),
 ('20261010000001-booking-pembayaran-privasi.js'),('20261010000002-login-google.js'),
-('20261026000001-foto-psikolog.js'),('20261203000001-alur-tes-konsultasi.js'),('20261203000002-data-layanan-tes.js'),('20261203000003-tanpa-tolak-bayar.js'),('20261214000001-token-hasil-tes-fee-persen.js');
+('20261026000001-foto-psikolog.js'),('20261203000001-alur-tes-konsultasi.js'),('20261203000002-data-layanan-tes.js'),('20261203000003-tanpa-tolak-bayar.js'),('20261214000001-token-hasil-tes-fee-persen.js'),('20261215000001-kontak-rekening-lembaga.js');
 INSERT INTO `sequelize_data` (`name`) VALUES ('20261009000001-master-data.js');
 
 SET FOREIGN_KEY_CHECKS = 1;
