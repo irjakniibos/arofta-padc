@@ -809,6 +809,11 @@ ALTER TABLE sesi_asesmen
 INSERT IGNORE INTO pengaturan (kunci, nilai, keterangan, is_public, updated_at)
   VALUES ('persen_fee_psikolog', '75', 'Bagian psikolog dari harga layanan konsultasi (persen); sisanya milik perusahaan', 0, NOW());
 UPDATE pengaturan SET nilai = '1', keterangan = 'Batas waktu konfirmasi pembayaran setelah pesan (jam)' WHERE kunci = 'batas_bayar_jam' AND nilai = '24';
+-- Kontak & alamat lembaga (sama dengan seeders/20261009000001-master-data.js)
+INSERT IGNORE INTO pengaturan (kunci, nilai, keterangan, is_public, updated_at)
+  VALUES ('email_lembaga', 'arofta.padc@gmail.com', 'Email resmi lembaga', 1, NOW());
+UPDATE pengaturan SET nilai = '082228885529', keterangan = 'Nomor WhatsApp admin (konfirmasi pembayaran & layanan mendesak)' WHERE kunci = 'kontak_whatsapp' AND nilai = '-';
+UPDATE pengaturan SET nilai = 'Kauman RT 04/09, Ngadirejo, Kartasura, Sukoharjo', keterangan = 'Alamat klinik & sesi tatap muka' WHERE kunci = 'alamat_klinik' AND nilai = '-';
 
 INSERT INTO `sequelize_meta` (`name`) VALUES ('20261009000001-initial-schema.js'),('20261009000002-ulasan.js'),
 ('20261010000001-booking-pembayaran-privasi.js'),('20261010000002-login-google.js'),
