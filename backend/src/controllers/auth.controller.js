@@ -99,7 +99,7 @@ exports.changePassword = async (req, res) => {
 
 exports.forgotPassword = async (req, res) => {
   await authService.forgotPassword(req.validated.email);
-  return ok(res, null, 'Jika email terdaftar, tautan reset password telah dikirim');
+  return ok(res, null, 'Tautan reset password telah dikirim');
 };
 
 exports.resetPassword = async (req, res) => {

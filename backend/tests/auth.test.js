@@ -57,6 +57,21 @@ describe('Autentikasi & keamanan', () => {
     expect(me.body.data.profil_klien).toHaveLength(1);
   });
 
+  test('login & lupa password memberi tahu bila email belum terdaftar', async () => {
+    const asing = `belum-ada-${Date.now()}@contoh.id`;
+    const login = await request(app).post(`${BASE}/auth/login`).send({ email: asing, password: 'Password123' });
+    expect(login.status).toBe(401);
+    expect(login.body.message).toMatch(/belum terdaftar/i);
+    const lupa = await request(app).post(`${BASE}/auth/forgot-password`).send({ email: asing });
+    expect(lupa.status).toBe(404);
+    expect(lupa.body.message).toMatch(/belum terdaftar/i);
+
+    const salah = await request(app).post(`${BASE}/auth/login`).send({ email: user.email, password: 'SalahTerus1' });
+    expect(salah.body.message).toMatch(/password salah/i);
+    await loginAs(user.email, user.password); // hitungan gagal kembali nol
+    expect((await request(app).post(`${BASE}/auth/forgot-password`).send({ email: user.email })).status).toBe(200);
+  });
+
   test('akun terkunci setelah 5x password salah (mitigasi brute force)', async () => {
     for (let i = 0; i < 5; i += 1) {
       const r = await request(app).post(`${BASE}/auth/login`).send({ email: user.email, password: 'SalahTerus1' });

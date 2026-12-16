@@ -13,8 +13,11 @@ const { generateNomorRekam, generateToken, hashToken } = require('../utils/codes
 const mail = require('./mail.service');
 const notif = require('./notifikasi.service');
 
-// Hash dummy agar waktu respons login sama walau email tidak terdaftar (mencegah user enumeration)
+// Pembanding untuk akun tanpa password (hanya masuk dengan Google)
 const DUMMY_HASH = bcrypt.hashSync('dummy-password-untuk-timing', 10);
+
+const PESAN_BELUM_TERDAFTAR = 'Email ini belum terdaftar. Periksa kembali penulisannya atau daftar akun baru';
+const PESAN_NONAKTIF = 'Akun dinonaktifkan. Hubungi admin AROFTA PADC';
 
 function hashPassword(plain) {
   return bcrypt.hash(plain, env.auth.bcryptRounds);
@@ -59,13 +62,8 @@ async function register(data) {
 
 async function login(email, password) {
   const user = await User.scope('withPassword').findOne({ where: { email } });
-  const invalid = AppError.unauthorized('Email atau password salah');
-
-  if (!user) {
-    await bcrypt.compare(password, DUMMY_HASH);
-    throw invalid;
-  }
-  if (!user.is_active) throw AppError.forbidden('Akun dinonaktifkan. Hubungi admin AROFTA PADC');
+  if (!user) throw AppError.unauthorized(PESAN_BELUM_TERDAFTAR);
+  if (!user.is_active) throw AppError.forbidden(PESAN_NONAKTIF);
   if (user.locked_until && new Date(user.locked_until) > new Date()) {
     throw new AppError(`Akun terkunci sementara karena terlalu banyak percobaan login. Coba lagi setelah ${env.auth.lockMinutes} menit`, 423);
   }
@@ -80,7 +78,7 @@ async function login(email, password) {
       update.locked_until = new Date(Date.now() + env.auth.lockMinutes * 60000);
     }
     await user.update(update);
-    throw invalid;
+    throw AppError.unauthorized('Password salah. Coba lagi atau gunakan menu Lupa password');
   }
 
   await user.update({ failed_login_attempts: 0, locked_until: null, last_login: new Date() });
@@ -145,17 +143,19 @@ async function buatTautanPassword(idUser, menit, transaction = null) {
 }
 
 async function forgotPassword(email) {
-  const user = await User.findOne({ where: { email, is_active: true } });
-  if (!user) return; // respons tetap sama agar email terdaftar tidak bisa ditebak
+  const user = await User.findOne({ where: { email } });
+  if (!user) throw AppError.notFound(PESAN_BELUM_TERDAFTAR);
+  if (!user.is_active) throw AppError.forbidden(PESAN_NONAKTIF);
 
   const url = await buatTautanPassword(user.id_user, env.auth.resetTokenMinutes);
-  await mail.send({
+  const terkirim = await mail.send({
     to: user.email,
     subject: 'Reset Password Akun AROFTA PADC',
     text: `Kami menerima permintaan reset password untuk akun Anda.
 Tautan berlaku ${env.auth.resetTokenMinutes} menit. Abaikan email ini jika Anda tidak memintanya.`,
     cta: { label: 'Atur Password Baru', url },
   });
+  if (!terkirim && env.mail.host) throw new AppError('Email belum berhasil dikirim. Coba lagi beberapa saat lagi atau hubungi admin AROFTA PADC', 503);
 }
 
 const UNDANGAN_JAM = 72;

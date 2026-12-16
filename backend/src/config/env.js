@@ -70,7 +70,7 @@ const env = {
   },
 
   mail: {
-    host: process.env.SMTP_HOST || '',
+    host: isTest ? '' : process.env.SMTP_HOST || '', // pengujian otomatis tidak pernah mengirim email sungguhan
     port: Number(process.env.SMTP_PORT || 587),
     secure: bool(process.env.SMTP_SECURE),
     user: process.env.SMTP_USER || '',

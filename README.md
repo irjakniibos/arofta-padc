@@ -184,7 +184,7 @@ Skenario berikut dipakai untuk menguji aplikasi dari sisi pengguna. Kolom **Hasi
 | BB-03 | Login benar | Masuk dengan email dan password benar | Diarahkan ke dashboard sesuai role | |
 | BB-04 | Login salah 5 kali | Masukkan password salah 5 kali | Akun terkunci sementara 15 menit | |
 | BB-05 | Login Google | Klik Masuk dengan Google (email terdaftar sebagai Test user) | Berhasil masuk; akun lama dengan email sama tertaut | |
-| BB-06 | Lupa password | Minta reset di /lupa-password, buka tautan email, isi password baru | Password berubah dan bisa login dengan password baru | |
+| BB-06 | Lupa password | Minta reset di /lupa-password, buka tautan email, isi password baru | Password berubah dan bisa login dengan password baru; email yang belum terdaftar mendapat pesan "Email ini belum terdaftar" | |
 | BB-07 | Akses tanpa hak | Klien membuka URL /admin | Ditolak dan diarahkan keluar dari halaman admin | |
 
 ### B. Layanan (Admin)
