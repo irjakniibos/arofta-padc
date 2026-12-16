@@ -77,3 +77,6 @@
   stroke-dasharray: 24;
   animation: draw-check 420ms ease-out both;
 }
+
+/* Edge punya tombol mata bawaan; disembunyikan agar tidak dobel dengan tombol di KolomPassword */
+input::-ms-reveal { display: none; }

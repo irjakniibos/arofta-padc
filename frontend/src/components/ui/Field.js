@@ -3,6 +3,7 @@
  * Validasi di frontend memakai atribut HTML (required, pattern, maxLength); backend tetap memvalidasi ulang.
  */
 import { useId } from 'react';
+import KolomPassword from './KolomPassword';
 
 const base = 'w-full rounded-control border bg-white px-3 text-[15px] text-ink placeholder:text-ink-faint transition-colors focus:border-violet focus:outline-none focus:ring-2 focus:ring-violet/20 disabled:bg-mist';
 
@@ -28,7 +29,14 @@ function wrap(Comp) {
   };
 }
 
-export const Input = wrap('input');
+const InputBiasa = wrap('input');
+const InputPassword = wrap(KolomPassword);
+
+/** type="password" otomatis mendapat tombol mata. */
+export function Input(props) {
+  return props.type === 'password' ? <InputPassword {...props} /> : <InputBiasa {...props} />;
+}
+
 export const Textarea = wrap('textarea');
 
 export function Select({ label, hint, error, options = [], placeholder, className = '', required, ...props }) {

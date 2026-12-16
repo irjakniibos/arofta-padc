@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Eye, EyeOff } from 'lucide-react';
 import { Input } from '@/components/ui/Field';
 import Button from '@/components/ui/Button';
 import Alert from '@/components/ui/Alert';
@@ -21,7 +20,6 @@ export default function FormMasuk() {
   const params = useSearchParams();
   const { login } = useAuth();
   const [form, setForm] = useState({ email: '', password: '' });
-  const [lihat, setLihat] = useState(false);
   const [error, setError] = useState(null);
   const [fieldErr, setFieldErr] = useState({});
   const [loading, setLoading] = useState(false);
@@ -53,14 +51,8 @@ export default function FormMasuk() {
         <Input label="Email" type="email" autoComplete="email" required maxLength={255}
           value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} error={fieldErr.email} />
         <div>
-          <div className="relative">
-            <Input label="Password" type={lihat ? 'text' : 'password'} autoComplete="current-password" required maxLength={72}
-              value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} error={fieldErr.password} inputClassName="pr-11" />
-            <button type="button" onClick={() => setLihat((v) => !v)} className="absolute right-2 top-[34px] rounded-control p-1.5 text-ink-faint hover:text-ink"
-              aria-label={lihat ? 'Sembunyikan password' : 'Tampilkan password'}>
-              {lihat ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
-          </div>
+          <Input label="Password" type="password" autoComplete="current-password" required maxLength={72}
+            value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} error={fieldErr.password} />
           <Link href="/lupa-password" className="mt-2 inline-block text-sm text-violet-deep hover:underline">Lupa password?</Link>
         </div>
         <Button type="submit" size="lg" className="w-full" loading={loading}>Masuk</Button>
