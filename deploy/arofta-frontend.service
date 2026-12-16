@@ -1,0 +1,17 @@
+[Unit]
+Description=AROFTA PADC frontend (Next.js)
+After=network-online.target arofta-backend.service
+
+[Service]
+User=arofta
+WorkingDirectory=/srv/arofta/current/frontend
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
+Environment=NODE_ENV=production
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

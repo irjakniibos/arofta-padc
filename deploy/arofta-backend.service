@@ -1,0 +1,19 @@
+[Unit]
+Description=AROFTA PADC backend (Express)
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+User=arofta
+WorkingDirectory=/srv/arofta/current/backend
+ExecStart=/usr/bin/node src/server.js
+Environment=NODE_ENV=production
+Restart=always
+RestartSec=3
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
