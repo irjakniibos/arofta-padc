@@ -128,7 +128,7 @@ exports.downloadTemplate = async (req, res) => { const f = await template.fileTe
 // Kalender & ulasan
 exports.kalender = async (req, res) => ok(res, await kalender.kalenderStaf(req.query));
 exports.listUlasan = paged((req) => ulasan.listAdmin(req.query));
-exports.tampilUlasan = async (req, res) => { const d = await ulasan.setTampil(req.params.id, req.validated.is_tampil); await audit.log(req, 'MODERASI_ULASAN', 'ulasan', req.params.id, String(req.validated.is_tampil)); return ok(res, d, d.is_tampil ? 'Ulasan ditampilkan' : 'Ulasan disembunyikan'); };
+exports.tampilUlasan = async (req, res) => { const d = await ulasan.setTampil(req.params.id, req.validated.is_tampil); await audit.log(req, 'MODERASI_ULASAN', 'ulasan', req.params.id, d.is_tampil ? 'Ulasan ditampilkan' : 'Ulasan disembunyikan'); return ok(res, d, d.is_tampil ? 'Ulasan ditampilkan' : 'Ulasan disembunyikan'); };
 
 // Pengaturan
 exports.getPengaturan = async (req, res) => ok(res, await pengaturan.getAll());

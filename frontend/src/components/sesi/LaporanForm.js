@@ -122,7 +122,7 @@ export default function LaporanForm({ sesi, onChanged }) {
       )}
       {sesi.status_asesmen !== 'Selesai' && !final && <Alert type="info" className="mb-5">Laporan dapat diisi kapan saja, tetapi baru dapat difinalisasi setelah sesi berstatus Selesai.</Alert>}
 
-      <fieldset disabled={final} className="space-y-8">
+      <fieldset disabled={final} className="min-w-0 space-y-8">
         {kelompok.map(([nama, items]) => {
           const skalaItems = items.filter((i) => i.tipe === 'skala');
           const lain = items.filter((i) => i.tipe !== 'skala');

@@ -4,7 +4,7 @@
  * - response backend { success, message, data, meta, errors } dinormalisasi
  * - error dilempar sebagai ApiError agar mudah ditampilkan di form
  */
-import { API_URL } from './config';
+import { API_URL, BASE_PATH } from './config';
 
 export class ApiError extends Error {
   constructor(message, status, errors) {
@@ -28,6 +28,14 @@ function buildUrl(path, params) {
   });
   const s = q.toString();
   return s ? `${url}?${s}` : url;
+}
+
+/** Perubahan data yang tampil di halaman publik (layanan, psikolog, ulasan, pengaturan). */
+const DATA_PUBLIK = /^\/(admin\/(pengaturan|layanan|psikolog|ulasan)|psikolog\/profil|klien\/sesi\/\d+\/ulasan)(\/|$)/;
+
+/** Mengosongkan cache halaman publik agar perubahan langsung terlihat pengunjung. */
+async function segarkanPublik() {
+  try { await fetch(`${BASE_PATH}/segarkan-publik`, { method: 'POST', credentials: 'include' }); } catch { /* cache tetap kedaluwarsa sendiri */ }
 }
 
 async function request(method, path, { body, params, signal } = {}) {
@@ -54,6 +62,7 @@ async function request(method, path, { body, params, signal } = {}) {
     }
     throw new ApiError(payload?.message || `Permintaan gagal (${res.status})`, res.status, payload?.errors);
   }
+  if (method !== 'GET' && DATA_PUBLIK.test(path)) await segarkanPublik();
   return payload || { success: true, data: null };
 }
 
