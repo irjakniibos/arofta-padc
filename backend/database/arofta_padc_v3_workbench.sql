@@ -1,6 +1,6 @@
 -- =====================================================================
 -- DATABASE SIM LAYANAN PSIKOLOGI AROFTA PADC — v3 (untuk MySQL Workbench)
--- Berisi: struktur 31 tabel (semua migration s.d. 20261215000001) + data master (layanan, kategori fee, 4 template laporan, pengaturan).
+-- Berisi: struktur 31 tabel (semua migration s.d. 20261217000001) + data master (layanan, kategori fee, 4 template laporan, pengaturan).
 -- TIDAK berisi akun apa pun. Setelah import, buat akun Super Admin dengan:
 --     npm run db:seed        (membaca SEED_SUPERADMIN_EMAIL & SEED_SUPERADMIN_PASSWORD dari .env)
 -- lalu salin file template:  templates/<KODE>.docx  ->  storage/template/<KODE>_v1.docx
@@ -807,7 +807,7 @@ ALTER TABLE sesi_asesmen
   ADD COLUMN hasil_admin_catatan TEXT NULL AFTER hasil_admin_ukuran,
   ADD COLUMN hasil_admin_at DATETIME NULL AFTER hasil_admin_catatan;
 INSERT IGNORE INTO pengaturan (kunci, nilai, keterangan, is_public, updated_at)
-  VALUES ('persen_fee_psikolog', '75', 'Bagian psikolog dari harga layanan konsultasi (persen); sisanya milik perusahaan', 0, NOW());
+  VALUES ('persen_fee_psikolog', '25', 'Bagian psikolog dari harga layanan konsultasi (persen); sisanya milik perusahaan', 0, NOW());
 UPDATE pengaturan SET nilai = '1', keterangan = 'Batas waktu konfirmasi pembayaran setelah pesan (jam)' WHERE kunci = 'batas_bayar_jam' AND nilai = '24';
 -- Kontak & alamat lembaga (sama dengan seeders/20261009000001-master-data.js)
 INSERT IGNORE INTO pengaturan (kunci, nilai, keterangan, is_public, updated_at)
@@ -820,7 +820,7 @@ UPDATE pengaturan SET nilai = 'Kauman RT 04/09, Ngadirejo, Kartasura, Sukoharjo'
 
 INSERT INTO `sequelize_meta` (`name`) VALUES ('20261009000001-initial-schema.js'),('20261009000002-ulasan.js'),
 ('20261010000001-booking-pembayaran-privasi.js'),('20261010000002-login-google.js'),
-('20261026000001-foto-psikolog.js'),('20261203000001-alur-tes-konsultasi.js'),('20261203000002-data-layanan-tes.js'),('20261203000003-tanpa-tolak-bayar.js'),('20261214000001-token-hasil-tes-fee-persen.js'),('20261215000001-kontak-rekening-lembaga.js');
+('20261026000001-foto-psikolog.js'),('20261203000001-alur-tes-konsultasi.js'),('20261203000002-data-layanan-tes.js'),('20261203000003-tanpa-tolak-bayar.js'),('20261214000001-token-hasil-tes-fee-persen.js'),('20261215000001-kontak-rekening-lembaga.js'),('20261217000001-fee-psikolog-25-persen.js');
 INSERT INTO `sequelize_data` (`name`) VALUES ('20261009000001-master-data.js');
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -22,7 +22,7 @@ const PENGATURAN = [
   ['kontak_whatsapp', '082228885529', 'Nomor WhatsApp admin (konfirmasi pembayaran & layanan mendesak)', true],
   ['alamat_klinik', 'Kauman RT 04/09, Ngadirejo, Kartasura, Sukoharjo', 'Alamat klinik & sesi tatap muka', true],
   ['email_lembaga', 'aroftapadc.ti@gmail.com', 'Email resmi lembaga', true],
-  ['persen_fee_psikolog', '75', 'Bagian psikolog dari harga layanan konsultasi (persen); sisanya milik perusahaan', false],
+  ['persen_fee_psikolog', '25', 'Bagian psikolog dari harga layanan konsultasi (persen); sisanya milik perusahaan', false],
 ];
 
 const KATEGORI_FEE = [

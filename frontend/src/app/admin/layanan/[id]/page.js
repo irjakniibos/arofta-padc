@@ -22,8 +22,8 @@ function RingkasanFee({ harga }) {
   const [persen, setPersen] = useState(null);
   useEffect(() => {
     api.get('/admin/pengaturan')
-      .then((r) => setPersen(Number(r.data.find((x) => x.kunci === 'persen_fee_psikolog')?.nilai) || 75))
-      .catch(() => setPersen(75));
+      .then((r) => setPersen(Number(r.data.find((x) => x.kunci === 'persen_fee_psikolog')?.nilai) || 25))
+      .catch(() => setPersen(25));
   }, []);
   const h = Number(harga) || 0;
   const bagian = persen == null ? null : Math.round((h * persen) / 100);

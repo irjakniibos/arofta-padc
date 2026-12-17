@@ -113,7 +113,7 @@ const SETTING = Object.freeze({
 });
 
 // Fee psikolog = persentase harga layanan konsultasi (sisanya milik perusahaan); nilai bawaan bila pengaturan belum ada
-const FEE_PSIKOLOG = Object.freeze({ PERSEN_DEFAULT: 75, KATEGORI: 'Bagi hasil sesi psikolog' });
+const FEE_PSIKOLOG = Object.freeze({ PERSEN_DEFAULT: 25, KATEGORI: 'Bagi hasil sesi psikolog' });
 
 // Nomor HP/WhatsApp Indonesia: 08xx, 628xx, atau +628xx
 const POLA_NO_HP = /^(\+62|62|0)8[0-9]{7,12}$/;

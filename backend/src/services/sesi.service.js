@@ -132,7 +132,7 @@ async function hasilAdminKlien(idKlien) {
 }
 
 /**
- * Membuat rekap fee psikolog saat sesi selesai: persentase (bawaan 75%) dari harga layanan, sisanya milik perusahaan.
+ * Membuat rekap fee psikolog saat sesi selesai: persentase (bawaan 25%) dari harga layanan, sisanya milik perusahaan.
  * Dasar perhitungan adalah harga layanan saat pemesanan, sehingga diskon dari Admin tidak mengurangi fee psikolog.
  */
 async function hitungFee(hargaLayanan) {
