@@ -3,7 +3,7 @@
  * Alur 1 Tes  : formulir anak A-D -> pesan tes (tanpa jadwal, rekening tampil) -> konfirmasi WA -> admin tandai Lunas
  *               -> admin isi token + tautan (tampil di dashboard klien) -> admin unggah hasil -> Selesai (tanpa fee).
  * Alur 2 Konsultasi: pesan konsultasi terkait tes + unggah hasil tes (wajib) -> Lunas -> tautan Zoom -> sesi berjalan/selesai
- * -> fee 25% harga layanan -> laporan template -> PDF -> unduh klien -> pencairan fee -> laporan keuangan.
+ * -> fee 75% harga layanan -> laporan template -> PDF -> unduh klien -> pencairan fee -> laporan keuangan.
  */
 const { BASE, loginAs } = require('./helpers');
 const { sequelize } = require('../src/models');
@@ -253,7 +253,7 @@ describe('Alur 2: konsultasi lanjutan dengan hasil tes', () => {
     expect((await url(psikolog2)).status).toBe(404);
   });
 
-  test('psikolog memulai & menyelesaikan sesi, fee 25% harga layanan tercatat otomatis', async () => {
+  test('psikolog memulai & menyelesaikan sesi, fee 75% harga layanan tercatat otomatis', async () => {
     // simulasikan waktu sesi telah tiba
     await sequelize.query('UPDATE sesi_asesmen SET tanggal = ?, waktu = ? WHERE id_sesi = ?', { replacements: [toDateString(), new Date().toTimeString().slice(0, 8), ctx.sesi.id_sesi] });
     const detail = await psikolog.get(`${BASE}/psikolog/sesi/${ctx.sesi.id_sesi}`);
@@ -266,7 +266,7 @@ describe('Alur 2: konsultasi lanjutan dengan hasil tes', () => {
     expect((await psikolog.put(`${BASE}/psikolog/sesi/${ctx.sesi.id_sesi}/observasi`).send({ mood: 'Eutimia', afek: 'Luas' })).status).toBe(200);
     const done = await psikolog.patch(`${BASE}/psikolog/sesi/${ctx.sesi.id_sesi}/status`).send({ status: 'Selesai' });
     expect(done.status).toBe(200);
-    expect(done.body.data.total_fee).toBe(62500); // 25% x Rp250.000
+    expect(done.body.data.total_fee).toBe(187500); // 75% x Rp250.000
   });
 
   test('psikolog mengisi laporan template, validasi isian wajib', async () => {
@@ -314,11 +314,11 @@ describe('Alur 2: konsultasi lanjutan dengan hasil tes', () => {
     const rekap = await admin.get(`${BASE}/admin/fee`);
     const me = await psikolog.get(`${BASE}/psikolog/profil`);
     const row = rekap.body.data.psikolog.find((p) => p.id_psikolog === me.body.data.id_psikolog);
-    expect(Number(row.belum_dibayar)).toBe(62500);
+    expect(Number(row.belum_dibayar)).toBe(187500);
     const detail = await admin.get(`${BASE}/admin/fee/psikolog/${me.body.data.id_psikolog}?status=Belum Dibayar`);
     const ids = detail.body.data.rows.map((r) => r.id_fee);
     const bayar = await admin.patch(`${BASE}/admin/fee/bayar`).send({ id_fee: ids, catatan: 'Transfer BSI' });
-    expect(bayar.body.data.total).toBe(62500);
+    expect(bayar.body.data.total).toBe(187500);
     const feeSaya = await psikolog.get(`${BASE}/psikolog/fee`);
     expect(Number(feeSaya.body.data.ringkasan.belum_dibayar)).toBe(0);
   });
@@ -327,7 +327,7 @@ describe('Alur 2: konsultasi lanjutan dengan hasil tes', () => {
     await admin.post(`${BASE}/admin/pengeluaran`).send({ tanggal: toDateString(), kategori: 'Listrik', nominal: 30000 });
     const res = await admin.get(`${BASE}/admin/laporan-keuangan`);
     expect(res.body.data.pemasukan).toBeGreaterThanOrEqual(600000); // tes 350.000 + konsultasi 250.000
-    expect(res.body.data.pengeluaran.fee_psikolog).toBeGreaterThanOrEqual(62500);
+    expect(res.body.data.pengeluaran.fee_psikolog).toBeGreaterThanOrEqual(187500);
     expect(res.body.data.surplus).toBe(res.body.data.pemasukan - res.body.data.pengeluaran.total);
   });
 

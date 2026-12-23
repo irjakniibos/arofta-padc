@@ -23,7 +23,7 @@ export default function FeeSayaPage() {
   const belum = Number(data?.ringkasan?.belum_dibayar || 0);
   return (
     <>
-      <PageHeader title="Fee saya" description="Fee tercatat otomatis setiap sesi selesai, sesuai tarif fee layanan. Pencairan dilakukan Direksi melalui transfer."
+      <PageHeader title="Fee saya" description="Fee tercatat otomatis setiap sesi selesai, sesuai persentase dari harga layanan. Pencairan dilakukan Direksi melalui transfer."
         action={<PeriodeBulan value={p} onChange={(v) => { setP(v); setPage(1); }} />} />
       {loading && !data && <Loading />}
       {error && <ErrorState message={error} onRetry={reload} />}

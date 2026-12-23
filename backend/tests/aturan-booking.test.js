@@ -246,7 +246,7 @@ describe('Booking oleh Admin untuk kebutuhan mendesak', () => {
     expect(await statusSlot(ctx.slot[0])).toBe('Tersedia');
   });
 
-  test('walk-in tanpa akun dengan slot baru saat itu juga: langsung Lunas, fee psikolog tetap 25% harga layanan', async () => {
+  test('walk-in tanpa akun dengan slot baru saat itu juga: langsung Lunas, fee psikolog tetap 75% harga layanan', async () => {
     const r = slotJamHariIni(0);
     if (!r) return;
     const res = await admin.post(`${BASE}/admin/booking`).send({
@@ -264,7 +264,7 @@ describe('Booking oleh Admin untuk kebutuhan mendesak', () => {
     expect((await psikolog2.patch(`${BASE}/psikolog/sesi/${s.id_sesi}/status`).send({ status: 'Berjalan' })).status).toBe(200);
     const selesai = await psikolog2.patch(`${BASE}/psikolog/sesi/${s.id_sesi}/status`).send({ status: 'Selesai' });
     expect(selesai.status).toBe(200);
-    expect(selesai.body.data.total_fee).toBe(25000); // 25% x harga layanan Rp100.000, bukan dari nominal diskon
+    expect(selesai.body.data.total_fee).toBe(75000); // 75% x harga layanan Rp100.000, bukan dari nominal diskon
     const [[a]] = await sequelize.query('SELECT aksi FROM audit_log WHERE id_entitas = ? AND aksi = ?', { replacements: [String(s.id_sesi), 'BOOKING_ADMIN'] });
     expect(a).toBeDefined();
     ctx.idKlienWalkIn = s.klien.id_klien;

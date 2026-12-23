@@ -72,7 +72,7 @@ export default function LayananAdminPage() {
   
   return (
     <>
-      <PageHeader title="Layanan & harga" description="Atur layanan, harga, template laporan, dan tarif fee psikolog untuk setiap layanan."
+      <PageHeader title="Layanan & harga" description="Atur layanan, harga, dan template laporan untuk setiap layanan. Persentase fee psikolog diatur di menu Pengaturan."
         action={tab === 'layanan' && <Button href="/admin/layanan/baru"><Plus className="h-4 w-4" />Tambah layanan</Button>} />
       <Tabs className="mb-4" value={tab} onChange={setTab} tabs={[{ value: 'layanan', label: 'Layanan' }, { value: 'fee', label: 'Kategori fee' }]} />
       {tab === 'fee' ? <KategoriFeeTab /> : (
