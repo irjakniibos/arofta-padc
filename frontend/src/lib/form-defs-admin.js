@@ -37,13 +37,6 @@ export const LAYANAN = (templates = []) => [
   ] },
 ];
 
-export const KATEGORI_FEE = [{ judul: 'Kategori fee', fields: [
-  { name: 'nama_kategori', label: 'Nama kategori', required: true, max: 150 },
-  { name: 'nominal_default', label: 'Nominal default (Rp)', type: 'number', required: true },
-  { name: 'keterangan', label: 'Keterangan', type: 'textarea', rows: 2, max: 1000 },
-  { name: 'is_active', label: 'Aktif', type: 'bool', wide: true },
-] }];
-
 export const KATEGORI_PENGELUARAN = ['Sewa Tempat', 'Alat Tes', 'ATK', 'Listrik & Internet', 'Gaji Staf', 'Pemasaran', 'Lain-lain'];
 
 export const PENGELUARAN = [{ judul: 'Pengeluaran operasional', fields: [

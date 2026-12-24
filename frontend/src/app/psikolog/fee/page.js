@@ -33,18 +33,17 @@ export default function FeeSayaPage() {
             { label: 'Total fee bulan ini', value: rupiah(total) },
             { label: 'Belum dicairkan', value: rupiah(belum) },
             { label: 'Sudah dicairkan', value: rupiah(total - belum) },
-            { label: 'Jumlah komponen fee', value: data.meta.total },
+            { label: 'Jumlah fee tercatat', value: data.meta.total },
           ]} />
           <Panel title="Rincian per sesi">
             <Table rowKey="id_fee" rows={data.rows} empty="Belum ada fee pada periode ini."
               columns={[
                 { key: 'tgl', label: 'Sesi', render: (f) => <><span className="block font-medium">{tanggal(f.sesi?.tanggal)}</span><span className="text-[13px] text-ink-faint">{f.sesi?.kode_booking}</span></> },
                 { key: 'klien', label: 'Klien & layanan', render: (f) => <><span className="block">{f.sesi?.klien?.nama_lengkap}</span><span className="text-[13px] text-ink-soft">{f.sesi?.layanan?.nama_layanan}</span></> },
-                { key: 'kategori', label: 'Komponen', render: (f) => f.kategori?.nama_kategori },
                 { key: 'nominal', label: 'Nominal', className: 'tabular', render: (f) => rupiah(f.nominal_fee) },
                 { key: 'status', label: 'Status', render: (f) => <><Badge status={f.status_distribusi} />{f.tanggal_pencairan && <span className="mt-1 block text-[12px] text-ink-faint">{tanggal(String(f.tanggal_pencairan).slice(0, 10))}</span>}</> },
               ]} />
-            <Pagination satuan="komponen fee" meta={data.meta} onPage={setPage} />
+            <Pagination satuan="fee" meta={data.meta} onPage={setPage} />
           </Panel>
         </div>
       )}
